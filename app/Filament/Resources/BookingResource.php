@@ -59,12 +59,40 @@ class BookingResource extends Resource
 
                 Forms\Components\TimePicker::make('time')
                     ->label('Waktu')
-                    ->required(),
+                    ->required()
+                    ->rule(function (Get $get, ?Booking $record) {
+                        return function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                            $date = $get('date');
+                            $packageId = $get('package_id');
+                            $status = $get('status') ?? 'pending';
+                            if (!$date || !$packageId || !$value || $status === 'canceled') {
+                                return;
+                            }
+                            $sameRoomIds = \App\Models\Package::packageIdsInSameRoom($packageId);
+                            $pkg = \App\Models\Package::find($packageId);
+                            $room = \App\Models\Package::normalizeRoom($pkg?->room ?? null);
+                            $reqTime = substr(str_replace('.', ':', trim((string) $value)), 0, 5);
+
+                            $conflict = Booking::query()
+                                ->whereDate('date', $date)
+                                ->whereIn('package_id', $sameRoomIds)
+                                ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'canceled'))
+                                ->when($record?->id, fn ($q) => $q->where('id', '!=', $record->id))
+                                ->get(['id', 'time'])
+                                ->contains(fn ($b) => substr(str_replace('.', ':', trim((string) $b->time)), 0, 5) === $reqTime);
+
+                            if ($conflict) {
+                                $fail("Jadwal jam {$reqTime} di ruangan {$room} sudah terisi oleh paket di ruangan yang sama.");
+                            }
+                        };
+                    }),
 
                 Forms\Components\Select::make('package_id')
                     ->label('Paket')
                     ->relationship('package', 'title')
+                    ->getOptionLabelFromRecordUsing(fn ($record) => $record->title . ' (' . \App\Models\Package::normalizeRoom($record->room ?? null) . ')')
                     ->searchable()
+                    ->preload()
                     ->required(),
 
                 Forms\Components\Select::make('voucher_id')
@@ -193,6 +221,11 @@ class BookingResource extends Resource
             ->columns([
                 TextColumn::make('name')->sortable()->searchable()->label('Nama'),
                 TextColumn::make('package.title')->label('Paket')->sortable()->searchable(),
+                TextColumn::make('package.room')
+                    ->label('Ruangan')
+                    ->badge()
+                    ->getStateUsing(fn ($record) => \App\Models\Package::normalizeRoom($record->package?->room ?? null))
+                    ->color(fn ($state) => $state === 'Lt 2' ? 'warning' : 'info'),
                 TextColumn::make('background.name')->sortable()->searchable()->label('Background')
                     ->getStateUsing(fn ($record) => $record->background?->name ?? '-'),
                 TextColumn::make('people_count')->sortable()->label('Jumlah Orang'),

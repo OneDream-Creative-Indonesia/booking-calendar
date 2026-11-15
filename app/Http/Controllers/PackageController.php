@@ -98,6 +98,7 @@ class PackageController extends Controller
             return [
                 'id' => (int) $pkg->id,
                 'title' => (string) $pkg->title,
+                'room' => Package::normalizeRoom($pkg->room ?? null),
                 'description' => $desc,
                 'duration_minutes' => (int) ($pkg->duration_minutes ?? 15),
                 'price' => (int) ($pkg->price ?? 0),

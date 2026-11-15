@@ -169,7 +169,13 @@ class BookingWizard extends Component implements HasForms
         $end = \Carbon\Carbon::createFromTimeString($operationalHour->close_time);
         $now = \Carbon\Carbon::now();
 
+        $sameRoomIds = $this->package
+            ? \App\Models\Package::packageIdsInSameRoom($this->package)
+            : [];
+
         $bookedTimes = \App\Models\Booking::where('date', $this->date)
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'canceled'))
+            ->when(!empty($sameRoomIds), fn ($q) => $q->whereIn('package_id', $sameRoomIds))
             ->pluck('time')
             ->map(fn ($time) => \Carbon\Carbon::parse($time)->format('H:i'))
             ->toArray();

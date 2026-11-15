@@ -12,15 +12,47 @@ class BookingController extends Controller
 {
     public function getBookedTimes($date)
     {
-        $packageId = request()->query('package_id');
+        Package::ensureExtraColumns();
 
-        $booked = Booking::whereDate('date', $date)
-            ->when($packageId, fn ($q) => $q->where('package_id', $packageId))
-            ->pluck('time')
-            ->toArray();
+        $packageId = request()->query('package_id');
+        $selectedPackage = $packageId ? Package::find($packageId) : null;
+        $room = Package::normalizeRoom($selectedPackage?->room ?? null);
+        $sameRoomPackageIds = $packageId ? Package::packageIdsInSameRoom($packageId) : [];
+
+        $bookings = Booking::with('package:id,duration_minutes,room')
+            ->whereDate('date', $date)
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', '!=', 'canceled');
+            })
+            ->when(!empty($sameRoomPackageIds), fn ($q) => $q->whereIn('package_id', $sameRoomPackageIds))
+            ->get(['id', 'package_id', 'time', 'status']);
+
+        $bookedTimes = [];
+        $bookedRanges = [];
+
+        foreach ($bookings as $b) {
+            $rawTime = trim((string) $b->time);
+            $timeHi = substr(str_replace('.', ':', $rawTime), 0, 5);
+            if ($timeHi === '') {
+                continue;
+            }
+            $bookedTimes[] = $rawTime;
+            $bookedTimes[] = $timeHi;
+
+            [$h, $m] = array_pad(array_map('intval', explode(':', $timeHi)), 2, 0);
+            $startMin = $h * 60 + $m;
+            $dur = max(1, (int) ($b->package?->duration_minutes ?: 15));
+            $bookedRanges[] = [
+                'time' => $timeHi,
+                'start' => $startMin,
+                'end' => $startMin + $dur,
+            ];
+        }
 
         return response()->json([
-            'booked_times' => $booked,
+            'room' => $room,
+            'booked_times' => array_values(array_unique($bookedTimes)),
+            'booked_ranges' => $bookedRanges,
         ]);
     }
 
@@ -99,6 +131,44 @@ class BookingController extends Controller
         }
 
         try {
+            Package::ensureExtraColumns();
+            $targetPackage = Package::find($request->package_id);
+            $targetRoom = Package::normalizeRoom($targetPackage?->room ?? null);
+            $sameRoomPackageIds = Package::packageIdsInSameRoom($request->package_id);
+
+            $reqTime = substr(str_replace('.', ':', trim((string) $request->time)), 0, 5);
+            [$reqH, $reqM] = array_pad(array_map('intval', explode(':', $reqTime)), 2, 0);
+            $reqStartMin = $reqH * 60 + $reqM;
+            $reqDur = max(1, (int) ($targetPackage?->duration_minutes ?: 15));
+            $reqEndMin = $reqStartMin + $reqDur;
+
+            if (!empty($sameRoomPackageIds)) {
+                $existingBookings = Booking::with('package:id,duration_minutes,room')
+                    ->whereDate('date', $request->date)
+                    ->whereIn('package_id', $sameRoomPackageIds)
+                    ->where(function ($q) {
+                        $q->whereNull('status')->orWhere('status', '!=', 'canceled');
+                    })
+                    ->get(['id', 'package_id', 'time']);
+
+                foreach ($existingBookings as $eb) {
+                    $ebTime = substr(str_replace('.', ':', trim((string) $eb->time)), 0, 5);
+                    if ($ebTime === '') {
+                        continue;
+                    }
+                    [$ebH, $ebM] = array_pad(array_map('intval', explode(':', $ebTime)), 2, 0);
+                    $ebStartMin = $ebH * 60 + $ebM;
+                    $ebDur = max(1, (int) ($eb->package?->duration_minutes ?: 15));
+                    $ebEndMin = $ebStartMin + $ebDur;
+
+                    if ($ebTime === $reqTime || ($reqStartMin < $ebEndMin && $reqEndMin > $ebStartMin)) {
+                        return response()->json([
+                            'message' => "Maaf, jadwal jam {$reqTime} di ruangan {$targetRoom} sudah dibooking. Silakan pilih jam lain.",
+                        ], 422);
+                    }
+                }
+            }
+
             // Validasi voucher kalau ada
             if ($request->voucher_id) {
                $voucher = \App\Models\Voucher::find($request->voucher_id);

@@ -34,6 +34,13 @@ class PackageResource extends Resource
                 ->label('Nama Paket')
                 ->required()
                 ->unique(ignoreRecord: true),
+            Select::make('room')
+                ->label('Ruangan Studio')
+                ->options(Package::ROOMS)
+                ->default('Lt 1')
+                ->required()
+                ->native(false)
+                ->helperText('Paket yang menggunakan ruangan/lantai yang sama akan berbagi jadwal agar tidak bentrok.'),
             TextInput::make('duration_minutes')
                 ->label('Durasi (menit)')
                 ->required()
@@ -95,6 +102,12 @@ class PackageResource extends Resource
                 ->height(50)
                 ->width(70),
             Tables\Columns\TextColumn::make('title')->searchable()->label('Nama Paket'),
+            Tables\Columns\TextColumn::make('room')
+                ->label('Ruangan')
+                ->badge()
+                ->formatStateUsing(fn ($state) => Package::normalizeRoom($state))
+                ->color(fn ($state) => Package::normalizeRoom($state) === 'Lt 2' ? 'warning' : 'info')
+                ->sortable(),
             Tables\Columns\TextColumn::make('price')  ->formatStateUsing(fn ($state) => 'Rp ' . number_format($state, 0, ',', '.'))->label('Harga'),
              Tables\Columns\TextColumn::make('downpayment')
                 ->formatStateUsing(fn ($state) => 'Rp ' . number_format($state, 0, ',', '.'))
@@ -104,7 +117,9 @@ class PackageResource extends Resource
                 ->label('Harga per Orang Tambahan'),
             Tables\Columns\TextColumn::make('duration_minutes')->label('Durasi (menit)'),
         ]) ->filters([
-            //
+            Tables\Filters\SelectFilter::make('room')
+                ->label('Ruangan')
+                ->options(Package::ROOMS),
         ])
         ->actions([
             Tables\Actions\EditAction::make(),

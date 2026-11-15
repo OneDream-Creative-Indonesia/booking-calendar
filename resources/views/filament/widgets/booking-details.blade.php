@@ -1,11 +1,13 @@
 @php
     $isAllowed = (bool) ($booking->confirmation ?? false);
     $izinStatus = $isAllowed ? 'Diizinkan' : 'Tidak Diizinkan';
+    $roomLabel = \App\Models\Package::normalizeRoom($booking->package?->room ?? null);
 
     // Menyusun format teks yang akan di-copy
     $copyText = "Booking Information\n" .
         "Name: " . ($booking->name ?? '-') . "\n" .
         "Paket: " . ($booking->package?->title ?? '-') . "\n" .
+        "Ruangan: " . $roomLabel . "\n" .
         "WhatsApp: " . ($booking->whatsapp ?? '-') . "\n" .
         "Background: " . ($booking->background?->name ?? '-') . "\n" .
         "Jumlah Orang: " . ($booking->people_count ?? 1) . "\n" .
@@ -32,6 +34,7 @@
             <h2 class="text-lg font-semibold">Booking Information</h2>
             <p><strong>Name:</strong> {{ $booking->name }}</p>
             <p><strong>Paket:</strong> {{ $booking->package?->title ?? '-' }}</p>
+            <p><strong>Ruangan:</strong> {{ $roomLabel }}</p>
             <p><strong>WhatsApp:</strong> {{ $booking->whatsapp }}</p>
             <p><strong>Background:</strong> {{ $booking->background?->name ?? '-' }}</p>
             <p><strong>Jumlah Orang:</strong> {{ $booking->people_count }}</p>

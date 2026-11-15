@@ -4,6 +4,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -12,8 +13,14 @@ class Package extends Model implements HasMedia
 {
     use HasFactory, InteractsWithMedia;
 
+    public const ROOMS = [
+        'Lt 1' => 'Lantai 1 (Lt 1)',
+        'Lt 2' => 'Lantai 2 (Lt 2)',
+    ];
+
     protected $fillable = [
         'title',
+        'room',
         'description',
         'duration_minutes',
         'price',
@@ -23,6 +30,12 @@ class Package extends Model implements HasMedia
         'max_people',
         'downpayment',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget('site_booking_packages'));
+        static::deleted(fn () => Cache::forget('site_booking_packages'));
+    }
 
     public static function ensureExtraColumns(): void
     {
@@ -37,6 +50,9 @@ class Package extends Model implements HasMedia
                 return;
             }
             Schema::table('packages', function (Blueprint $table) {
+                if (!Schema::hasColumn('packages', 'room')) {
+                    $table->string('room', 50)->nullable()->default('Lt 1')->after('title');
+                }
                 if (!Schema::hasColumn('packages', 'included_people')) {
                     $table->integer('included_people')->nullable()->after('duration_minutes');
                 }
@@ -50,6 +66,43 @@ class Package extends Model implements HasMedia
         } catch (\Throwable $e) {
             // Abaikan jika koneksi DB belum siap
         }
+    }
+
+    public static function normalizeRoom(?string $room): string
+    {
+        $clean = strtolower(trim((string) $room));
+        if (in_array($clean, ['lt 2', 'lt2', 'lantai 2', 'lt. 2', 'lt.2', '2'], true)) {
+            return 'Lt 2';
+        }
+
+        return 'Lt 1';
+    }
+
+    /**
+     * Ambil seluruh ID paket yang berada di ruangan/lantai yang sama dengan $packageId.
+     */
+    public static function packageIdsInSameRoom(int|string|null $packageId): array
+    {
+        self::ensureExtraColumns();
+
+        if (!$packageId) {
+            return [];
+        }
+
+        $package = self::find($packageId);
+        if (!$package) {
+            return [(int) $packageId];
+        }
+
+        $targetRoom = self::normalizeRoom($package->room ?? null);
+
+        return self::query()
+            ->get(['id', 'room'])
+            ->filter(fn ($pkg) => self::normalizeRoom($pkg->room ?? null) === $targetRoom)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     public function registerMediaCollections(): void

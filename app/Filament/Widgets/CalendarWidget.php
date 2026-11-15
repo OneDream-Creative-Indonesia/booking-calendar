@@ -17,14 +17,16 @@ class CalendarWidget extends FullCalendarWidget
 
     public function fetchEvents(array $fetchInfo): array
     {
-        return Booking::where('date', '>=', $fetchInfo['start'])
+        return Booking::with('package:id,title,room')
+            ->where('date', '>=', $fetchInfo['start'])
             ->where('date', '<=', $fetchInfo['end'])
             ->get()
             ->map(function (Booking $booking) {
                 $formattedTime = date('H:i', strtotime($booking->time));
+                $room = \App\Models\Package::normalizeRoom($booking->package?->room ?? null);
                 return [
                     'id' => $booking->id,
-                    'title'   => "{$formattedTime} | {$booking->name}",
+                    'title'   => "{$formattedTime} [{$room}] | {$booking->name}",
                     'start'   => $booking->date,
                     'end'     => $booking->date,
                 ];

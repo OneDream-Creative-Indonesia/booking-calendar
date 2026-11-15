@@ -1234,6 +1234,16 @@
       ]);
 
       const bookedTimes = (bookedRes.booked_times || []).map(normalizeTime);
+      const bookedRanges = Array.isArray(bookedRes.booked_ranges) ? bookedRes.booked_ranges : [];
+      const pkgDuration = Math.max(1, Number(selectedPackage.duration_minutes) || 15);
+      const selectedRoom = String(selectedPackage.room || 'Lt 1').trim();
+      const sameRoomPkgIds = (Array.isArray(packages) ? packages : [])
+        .filter(p => String(p.room || 'Lt 1').trim() === selectedRoom)
+        .map(p => Number(p.id));
+      if (!sameRoomPkgIds.includes(Number(selectedPackage.id))) {
+        sameRoomPkgIds.push(Number(selectedPackage.id));
+      }
+
       let allSlots = (slotsRes.slots || []).map(normalizeTime);
 
       // Fallback slot generator if operational_hours table has no slots configured for that day
@@ -1248,7 +1258,14 @@
       }
 
       const blockedForDay = Array.isArray(blockedRes)
-        ? blockedRes.filter(b => b.date === selectedDate)
+        ? blockedRes.filter(b => {
+            if (b.date !== selectedDate) return false;
+            const rawIds = Array.isArray(b.package_ids)
+              ? b.package_ids
+              : (typeof b.package_ids === 'string' && b.package_ids.startsWith('[') ? JSON.parse(b.package_ids || '[]') : []);
+            if (!Array.isArray(rawIds) || rawIds.length === 0) return true;
+            return rawIds.map(Number).some(id => sameRoomPkgIds.includes(id));
+          })
         : [];
       const isFullDayBlocked = blockedForDay.some(b => !b.start_time || !b.end_time);
 
@@ -1265,7 +1282,13 @@
 
       allSlots.forEach((slot) => {
         const slotMin = timeToMinutes(slot);
-        const isBooked = bookedTimes.includes(slot);
+        const slotEndMin = slotMin + pkgDuration;
+        const isOverlapBooked = bookedRanges.some(r => {
+          const rStart = Number(r.start);
+          const rEnd = Number(r.end);
+          return Number.isFinite(rStart) && Number.isFinite(rEnd) && slotMin < rEnd && slotEndMin > rStart;
+        });
+        const isBooked = bookedTimes.includes(slot) || isOverlapBooked;
         const isBlockedTime = blockedForDay.some(b => {
           if (!b.start_time || !b.end_time) return true;
           const startMin = timeToMinutes(b.start_time);
@@ -1596,6 +1619,7 @@
       const data = await res.json();
       if (!res.ok) {
         showToast(data.message || 'Gagal menyimpan booking. Silakan periksa kembali data kamu.');
+        loadTimeSlotsForSelectedDate();
         return;
       }
 
