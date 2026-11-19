@@ -37,6 +37,7 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => '#01013D',
             ])
             ->brandLogoHeight('7rem')
+            ->sidebarCollapsibleOnDesktop()
             ->defaultThemeMode(ThemeMode::Dark)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
@@ -113,6 +114,10 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 'panels::auth.login.form.after',
                 fn () => view('auth.socialite.google')
+            )
+            ->renderHook(
+                PanelsRenderHook::SIDEBAR_NAV_END,
+                fn () => view('filament.hooks.sidebar-hide-unhide')
             );
     }
 }
