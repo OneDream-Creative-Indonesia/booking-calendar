@@ -213,7 +213,6 @@
                                 <th class="p-3 text-center">Background</th>
                             @endif
                             <th class="p-3 text-center">Foto</th>
-                            <th class="p-3 text-center">Export</th>
                             <th class="p-3 text-center">Print</th>
                             <th class="p-3 text-center">Aksi</th>
                         </tr>
@@ -347,9 +346,6 @@
                                     <input type="checkbox" wire:click="toggleStatus({{ $ticket->id }}, 'is_foto')" {{ $ticket->is_foto ? 'checked' : '' }} class="rounded border-gray-300 text-green-600 focus:ring-green-600 w-5 h-5 cursor-pointer">
                                 </td>
                                 <td class="p-3 text-center">
-                                    <input type="checkbox" @if($canUpdateTicket) wire:click="toggleStatus({{ $ticket->id }}, 'is_export')" @else disabled @endif {{ $ticket->is_export ? 'checked' : '' }} class="rounded border-gray-300 text-blue-600 focus:ring-blue-600 w-5 h-5 {{ $canUpdateTicket ? 'cursor-pointer' : 'cursor-not-allowed opacity-60' }}">
-                                </td>
-                                <td class="p-3 text-center">
                                     <input type="checkbox" @if($canUpdateTicket) wire:click="toggleStatus({{ $ticket->id }}, 'is_print')" @else disabled @endif {{ $ticket->is_print ? 'checked' : '' }} class="rounded border-gray-300 text-purple-600 focus:ring-purple-600 w-5 h-5 {{ $canUpdateTicket ? 'cursor-pointer' : 'cursor-not-allowed opacity-60' }}">
                                 </td>
                                 
@@ -421,7 +417,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $isBgActive ? 11 : 10 }}" class="p-6 text-center text-gray-500">Belum ada antrean di event ini.</td>
+                                <td colspan="{{ $isBgActive ? 10 : 9 }}" class="p-6 text-center text-gray-500">Belum ada antrean di event ini.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -441,7 +437,7 @@
                             <td class="p-3 text-center">
                                 {{ $totalAdditional }} Add
                             </td>
-                            <td colspan="{{ $isBgActive ? 5 : 4 }}" class="p-3 text-right">
+                            <td colspan="{{ $isBgActive ? 4 : 3 }}" class="p-3 text-right">
                                 <span class="text-xs font-normal text-gray-500 dark:text-gray-400 mr-2">
                                     Total Pendapatan:
                                 </span>
