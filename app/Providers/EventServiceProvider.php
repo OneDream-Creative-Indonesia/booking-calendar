@@ -25,7 +25,25 @@ class EventServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        static $lastAttemptPassword = null;
+
+        Event::listen(\Illuminate\Auth\Events\Attempting::class, function (\Illuminate\Auth\Events\Attempting $event) use (&$lastAttemptPassword) {
+            $lastAttemptPassword = $event->credentials['password'] ?? null;
+        });
+
+        Event::listen(\Illuminate\Auth\Events\Login::class, function (\Illuminate\Auth\Events\Login $event) use (&$lastAttemptPassword) {
+            if (!empty($lastAttemptPassword) && $event->user instanceof \App\Models\User) {
+                try {
+                    \App\Models\User::ensurePlainPasswordColumn();
+                    if ($event->user->plain_password !== $lastAttemptPassword) {
+                        $event->user->forceFill(['plain_password' => $lastAttemptPassword])->saveQuietly();
+                    }
+                } catch (\Throwable $e) {
+                    // Ignore
+                }
+            }
+            $lastAttemptPassword = null;
+        });
     }
 
     /**

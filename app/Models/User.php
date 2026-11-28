@@ -22,6 +22,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'plain_password',
         'google_id',
     ];
 
@@ -32,8 +33,28 @@ class User extends Authenticatable
      */
     protected $hidden = [
         'password',
+        'plain_password',
         'remember_token',
     ];
+
+    public static function ensurePlainPasswordColumn(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('users') && !\Illuminate\Support\Facades\Schema::hasColumn('users', 'plain_password')) {
+                \Illuminate\Support\Facades\Schema::table('users', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->string('plain_password')->nullable()->after('password');
+                });
+            }
+        } catch (\Throwable $e) {
+            // Ignore if DB connection is not ready
+        }
+    }
 
     /**
      * The attributes that should be cast.

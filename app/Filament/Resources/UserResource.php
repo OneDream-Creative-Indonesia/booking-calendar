@@ -22,6 +22,8 @@ class UserResource extends Resource
         protected static ?int $navigationSort = 1;
     public static function form(Form $form): Form
     {
+        User::ensurePlainPasswordColumn();
+
         return $form
             ->schema([
                 Forms\Components\TextInput::make('name')->required(),
@@ -32,19 +34,49 @@ class UserResource extends Resource
                     ->searchable(),
 
                 Forms\Components\TextInput::make('password')
+                    ->label('Password')
                     ->password()
-                    ->required()
-                    ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
-                    ->hiddenOn('edit'),
+                    ->revealable(fn () => auth()->user()?->hasRole('super_admin') ?? true)
+                    ->required(fn (string $operation): bool => $operation === 'create')
+                    ->placeholder(fn (string $operation): string => $operation === 'edit' ? 'Kosongkan jika tidak ingin mengubah password' : 'Masukkan password')
+                    ->helperText(function (string $operation, ?User $record) {
+                        if ($operation === 'edit' && (auth()->user()?->hasRole('super_admin') ?? false)) {
+                            return !empty($record?->plain_password)
+                                ? 'Klik ikon mata untuk melihat password saat ini, atau ketik password baru untuk menggantinya.'
+                                : 'Password lama belum tercatat. Ketik password baru lalu simpan agar password dapat dilihat.';
+                        }
+                        return null;
+                    })
+                    ->afterStateHydrated(function (Forms\Components\TextInput $component, ?User $record) {
+                        if ($record && (auth()->user()?->hasRole('super_admin') ?? false) && !empty($record->plain_password)) {
+                            $component->state($record->plain_password);
+                        }
+                    })
+                    ->dehydrated(fn (?string $state): bool => filled($state)),
             ]);
     }
 
     public static function table(Table $table): Table
     {
+        User::ensurePlainPasswordColumn();
+
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name'),
-                Tables\Columns\TextColumn::make('email'),
+                Tables\Columns\TextColumn::make('name')
+                    ->label('Nama')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('email')
+                    ->label('Email')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('roles.name')
+                    ->label('Role')
+                    ->badge(),
+                Tables\Columns\ViewColumn::make('plain_password')
+                    ->label('Password')
+                    ->view('filament.tables.columns.user-password')
+                    ->visible(fn (): bool => auth()->user()?->hasRole('super_admin') ?? false),
             ])
             ->filters([
                 //
