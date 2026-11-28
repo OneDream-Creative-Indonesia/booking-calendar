@@ -39,6 +39,16 @@ class TicketingForms extends Component implements HasForms
     public $cetak;
     public $transaction_type;
 
+    public static function formatTitleCaseName(?string $name): string
+    {
+        $cleaned = trim((string) preg_replace('/\s+/u', ' ', (string) $name));
+        if ($cleaned === '') {
+            return '';
+        }
+
+        return mb_convert_case(mb_strtolower($cleaned, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+    }
+
     public function mount()
     {
         $activeEvents = DB::table('events')->where('is_active', true)->orderBy('id', 'desc')->get();
@@ -68,8 +78,27 @@ class TicketingForms extends Component implements HasForms
                     ->required()
                 : Hidden::make('event_id'),
 
-            TextInput::make('nama')->placeholder('Masukkan nama lengkap kamu')->required(),
-            TextInput::make('email')->email()->placeholder('contoh@email.com')->required(),
+            TextInput::make('nama')
+                ->label('Nama')
+                ->placeholder('Masukkan nama lengkap kamu')
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn ($state, \Filament\Forms\Set $set) => $set('nama', self::formatTitleCaseName($state)))
+                ->dehydrateStateUsing(fn ($state) => self::formatTitleCaseName($state))
+                ->required(),
+            TextInput::make('email')
+                ->label('Email')
+                ->email()
+                ->placeholder('contoh@gmail.com / contoh@icloud.com')
+                ->helperText('Hanya menerima email @gmail.com atau @icloud.com')
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn ($state, \Filament\Forms\Set $set) => $set('email', strtolower(trim((string) $state))))
+                ->dehydrateStateUsing(fn ($state) => strtolower(trim((string) $state)))
+                ->regex('/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i')
+                ->validationMessages([
+                    'regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
+                    'email' => 'Format email tidak valid.',
+                ])
+                ->required(),
             TextInput::make('telpon')->label('Nomor Handphone (WhatsApp)')->numeric()->placeholder('08xx-xxxx-xxxx')->required(),
             
             Grid::make(2)->schema([
@@ -103,17 +132,24 @@ class TicketingForms extends Component implements HasForms
         if ($this->isSuccess || $this->isSubmitting) {
             return;
         }
-        $this->isSubmitting = true;
+
+        $this->nama = self::formatTitleCaseName($this->nama);
+        $this->email = strtolower(trim((string) $this->email));
 
         $validate = $this->validate([
             'event_id' => 'nullable', 
             'nama' => 'required|string|max:255',
-            'email' => 'required|email|max:255',
+            'email' => ['required', 'string', 'email', 'max:255', 'regex:/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i'],
             'telpon' => 'required|string|max:15',
             'jumlah' => 'required|integer|min:0',
             'cetak' => 'required|integer|min:0',
             'transaction_type' => 'required|string|in:tunai,qris',
+        ], [
+            'email.regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
+            'email.email' => 'Format email tidak valid.',
         ]);
+
+        $this->isSubmitting = true;
 
         if (empty($validate['event_id'])) {
             $activeEvent = DB::table('events')->where('is_active', true)->orderBy('id', 'desc')->first();
@@ -122,8 +158,9 @@ class TicketingForms extends Component implements HasForms
             }
         }
 
-        // Rapikan spasi berlebih pada nama tanpa mengubah huruf besar/kecil
-        $validate['nama'] = trim($validate['nama']);
+        // Format nama menjadi huruf besar di tiap awal kata (Title Case)
+        $validate['nama'] = self::formatTitleCaseName($validate['nama']);
+        $validate['email'] = strtolower(trim((string) $validate['email']));
 
         $newNumber = 'SF001';
         $insertedId = null;

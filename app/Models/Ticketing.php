@@ -25,6 +25,18 @@ class Ticketing extends Model
         'total_price',
     ];
     
+    protected static function booted(): void
+    {
+        static::saving(function (self $ticket) {
+            if ($ticket->nama !== null) {
+                $ticket->nama = \App\Livewire\TicketingForms::formatTitleCaseName($ticket->nama);
+            }
+            if ($ticket->email !== null) {
+                $ticket->email = strtolower(trim((string) $ticket->email));
+            }
+        });
+    }
+
     public function event()
     {
         return $this->belongsTo(Event::class, 'event_id');

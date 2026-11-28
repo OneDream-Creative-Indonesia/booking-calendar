@@ -111,6 +111,9 @@ class BookingWizard extends Component implements HasForms
                     ->schema([
                         TextInput::make('name')
                             ->label('Nama')
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn ($state, \Filament\Forms\Set $set) => $set('name', \App\Livewire\TicketingForms::formatTitleCaseName($state)))
+                            ->dehydrateStateUsing(fn ($state) => \App\Livewire\TicketingForms::formatTitleCaseName($state))
                             ->required(),
 
                         TextInput::make('whatsapp')
@@ -118,8 +121,15 @@ class BookingWizard extends Component implements HasForms
                             ->required()
                             ->numeric(),
                         TextInput::make('email')
-                        ->label('Alamat Email')
-                        ->required(),
+                            ->label('Alamat Email')
+                            ->email()
+                            ->placeholder('contoh@gmail.com / contoh@icloud.com')
+                            ->helperText('Hanya menerima email @gmail.com atau @icloud.com')
+                            ->regex('/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i')
+                            ->validationMessages([
+                                'regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
+                            ])
+                            ->required(),
                         Select::make('people_count')
                             ->label('Jumlah Orang (Lebih dari 2 orang +25k/orang)')
                             ->options(array_combine(range(1, 15), range(1, 15)))

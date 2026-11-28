@@ -40,6 +40,9 @@ class BookingResource extends Resource
             ->schema([
                 Forms\Components\TextInput::make('name')
                     ->label('Name')
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(fn ($state, Set $set) => $set('name', \App\Livewire\TicketingForms::formatTitleCaseName($state)))
+                    ->dehydrateStateUsing(fn ($state) => \App\Livewire\TicketingForms::formatTitleCaseName($state))
                     ->required()
                     ->maxLength(255),
 
@@ -108,6 +111,11 @@ class BookingResource extends Resource
                 Forms\Components\TextInput::make('email')
                     ->label('Email')
                     ->email()
+                    ->placeholder('contoh@gmail.com / contoh@icloud.com')
+                    ->regex('/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i')
+                    ->validationMessages([
+                        'regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
+                    ])
                     ->required(),
 
                 Forms\Components\TextInput::make('price')

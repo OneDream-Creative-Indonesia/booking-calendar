@@ -410,7 +410,7 @@
             <span style="width:30px;height:30px;border-radius:99px;background:#1759CA;display:grid;place-items:center;flex-shrink:0">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 20c2-4 14-4 16 0"/></svg>
             </span>
-            <input id="nama" type="text" placeholder="Masukkan nama lengkap" autocomplete="name" style="border:0;outline:0;width:100%;font-size:13px;color:#111;background:transparent">
+            <input id="nama" type="text" placeholder="Masukkan nama lengkap" autocomplete="name" onblur="this.value = formatTitleCaseName(this.value)" style="border:0;outline:0;width:100%;font-size:13px;color:#111;background:transparent">
           </div>
         </div>
 
@@ -427,12 +427,12 @@
 
         <!-- Email -->
         <div>
-          <label for="email" style="font-size:12px;font-weight:700;display:block;margin-bottom:5px">Email <span style="color:#CE004F">*</span></label>
+          <label for="email" style="font-size:12px;font-weight:700;display:block;margin-bottom:5px">Email <span style="font-weight:500;color:#666;font-size:11px">(@gmail.com / @icloud.com)</span> <span style="color:#CE004F">*</span></label>
           <div style="display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #B9CCF0;border-radius:14px;padding:10px 12px">
             <span style="width:30px;height:30px;border-radius:99px;background:#1759CA;display:grid;place-items:center;flex-shrink:0">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
             </span>
-            <input id="email" type="email" placeholder="Contoh: kamu@email.com" autocomplete="email" style="border:0;outline:0;width:100%;font-size:13px;color:#111;background:transparent">
+            <input id="email" type="email" placeholder="Contoh: kamu@gmail.com atau kamu@icloud.com" autocomplete="email" onblur="this.value = this.value.trim().toLowerCase()" style="border:0;outline:0;width:100%;font-size:13px;color:#111;background:transparent">
           </div>
         </div>
 
@@ -1559,10 +1559,22 @@
   // =========================================================================
   // SUBMIT BOOKING & SCREEN 5 (BERHASIL)
   // =========================================================================
+  function formatTitleCaseName(str) {
+    return String(str || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLowerCase()
+      .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+  }
+
   async function submitBooking() {
-    const name = (document.getElementById('nama')?.value || '').trim();
+    const namaEl = document.getElementById('nama');
+    const emailEl = document.getElementById('email');
+    const name = formatTitleCaseName(namaEl?.value || '');
+    if (namaEl) namaEl.value = name;
     const whatsapp = (document.getElementById('whatsapp')?.value || '').trim();
-    const email = (document.getElementById('email')?.value || '').trim();
+    const email = (emailEl?.value || '').trim().toLowerCase();
+    if (emailEl) emailEl.value = email;
     const agreed = document.getElementById('agreement')?.checked;
     const contentConsent = Boolean(document.getElementById('content-consent')?.checked);
 
@@ -1576,8 +1588,8 @@
       document.getElementById('whatsapp')?.focus();
       return;
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showToast('Mohon isi alamat Email yang valid.');
+    if (!email || !/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i.test(email)) {
+      showToast('Email hanya boleh menggunakan @gmail.com atau @icloud.com.');
       document.getElementById('email')?.focus();
       return;
     }

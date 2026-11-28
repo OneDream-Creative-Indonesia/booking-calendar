@@ -108,9 +108,20 @@ class BookingController extends Controller
 
     public function submitBooking(Request $request)
     {
+        if ($request->has('name')) {
+            $request->merge([
+                'name' => \App\Livewire\TicketingForms::formatTitleCaseName($request->input('name')),
+            ]);
+        }
+        if ($request->has('email')) {
+            $request->merge([
+                'email' => strtolower(trim((string) $request->input('email'))),
+            ]);
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'email' => 'required|email',
+            'email' => ['required', 'email', 'regex:/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i'],
             'whatsapp' => 'required|string|max:20',
             'people_count' => 'required|integer|min:1',
             'package_id' => 'required|exists:packages,id',
@@ -120,12 +131,15 @@ class BookingController extends Controller
             'price' => 'required|integer|min:0',
             'voucher_id' => 'nullable|exists:vouchers,id',
             'confirmation' => 'nullable|boolean',
+        ], [
+            'email.regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
+            'email.email' => 'Format email tidak valid.',
         ]);
 
         if ($validator->fails()) {
               \Log::error('Validasi booking gagal', $validator->errors()->toArray());
             return response()->json([
-                'message' => 'Validasi gagal',
+                'message' => $validator->errors()->first() ?: 'Validasi gagal',
                 'errors' => $validator->errors()
             ], 422);
         }

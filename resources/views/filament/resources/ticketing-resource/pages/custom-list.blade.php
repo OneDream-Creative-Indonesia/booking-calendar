@@ -225,12 +225,15 @@
                                 </td>
                                 
                                 <!-- KOLOM NAMA + TOMBOL SALIN -->
+                                @php
+                                    $formattedNama = \App\Livewire\TicketingForms::formatTitleCaseName($ticket->nama);
+                                @endphp
                                 <td class="p-3 text-gray-800 dark:text-gray-200 font-medium">
                                     <div class="inline-flex items-center gap-1.5" x-data="{ copied: false }">
-                                        <span>{{ $ticket->nama }}</span>
+                                        <span>{{ $formattedNama }}</span>
                                         <button
                                             type="button"
-                                            data-nama="{{ $ticket->nama }}"
+                                            data-nama="{{ $formattedNama }}"
                                             x-on:click="
                                                 navigator.clipboard.writeText($el.dataset.nama);
                                                 copied = true;

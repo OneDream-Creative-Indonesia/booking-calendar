@@ -46,11 +46,24 @@ class TicketingResource extends Resource
                 
                 TextInput::make('nama')
                     ->label('Nama')
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('nama', \App\Livewire\TicketingForms::formatTitleCaseName($state)))
+                    ->dehydrateStateUsing(fn ($state) => \App\Livewire\TicketingForms::formatTitleCaseName($state))
                     ->required(),
                 
                 TextInput::make('email')
                     ->label('Email')
                     ->email()
+                    ->placeholder('contoh@gmail.com / contoh@icloud.com')
+                    ->helperText('Hanya menerima email @gmail.com atau @icloud.com')
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('email', strtolower(trim((string) $state))))
+                    ->dehydrateStateUsing(fn ($state) => strtolower(trim((string) $state)))
+                    ->regex('/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i')
+                    ->validationMessages([
+                        'regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
+                        'email' => 'Format email tidak valid.',
+                    ])
                     ->required(),
                 
                 TextInput::make('jumlah')

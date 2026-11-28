@@ -151,6 +151,29 @@
 </div>
 
 <script>
+    document.addEventListener('focusout', (e) => {
+        const target = e.target;
+        if (!target || target.tagName !== 'INPUT') return;
+        const id = (target.id || '').toLowerCase();
+        if (id.includes('nama')) {
+            const formatted = (target.value || '')
+                .trim()
+                .replace(/\s+/g, ' ')
+                .toLowerCase()
+                .replace(/(^|\s)\S/g, (l) => l.toUpperCase());
+            if (formatted && target.value !== formatted) {
+                target.value = formatted;
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        } else if (id.includes('email')) {
+            const lower = (target.value || '').trim().toLowerCase();
+            if (lower && target.value !== lower) {
+                target.value = lower;
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+    });
+
     document.addEventListener('livewire:initialized', () => {
         if ("Notification" in window) {
             if (Notification.permission !== "granted" && Notification.permission !== "denied") {
