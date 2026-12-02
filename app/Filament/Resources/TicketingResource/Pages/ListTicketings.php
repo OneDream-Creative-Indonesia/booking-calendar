@@ -9,6 +9,7 @@ use Filament\Actions;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -29,6 +30,11 @@ class ListTicketings extends Page
     protected static string $view = 'filament.resources.ticketing-resource.pages.custom-list';
 
     public array $selectedTickets = [];
+
+    public function mount(): void
+    {
+        \App\Http\Controllers\PanitiaDashboardController::ensureColumnsExist();
+    }
 
     public function getEventsProperty()
     {
@@ -259,6 +265,7 @@ class ListTicketings extends Page
                     'nama_event' => $event->nama_event,
                     'tanggal_event' => $event->tanggal_event,
                     'strip_price' => (int) ($event->strip_price ?? 0),
+                    'modal_per_cetak' => (int) ($event->modal_per_cetak ?? 0),
                     'is_additional_active' => (bool) ($event->is_additional_active ?? false),
                     'additional_price' => (int) ($event->additional_price ?? 0),
                     'is_background_active' => (bool) ($event->is_background_active ?? true),
@@ -287,6 +294,13 @@ class ListTicketings extends Page
                     ->numeric()
                     ->prefix('Rp')
                     ->required(),
+                TextInput::make('modal_per_cetak')
+                    ->label('Modal per Cetak (HPP / Strip)')
+                    ->numeric()
+                    ->prefix('Rp')
+                    ->default(0)
+                    ->helperText('Khusus Super Admin: modal kertas/tinta per 1 cetak strip untuk menghitung laba bersih.')
+                    ->visible(fn () => auth()->user()?->hasRole('super_admin') ?? false),
                 Toggle::make('is_additional_active')
                     ->label('Aktifkan Fitur Additional?')
                     ->live()
@@ -341,7 +355,7 @@ class ListTicketings extends Page
                         ? $existingEvent->slug
                         : Str::slug($data['nama_event']);
 
-                    DB::table('events')->where('id', $eventId)->update([
+                    $updatePayload = [
                         'nama_event' => $data['nama_event'],
                         'slug' => $slug,
                         'tanggal_event' => $data['tanggal_event'],
@@ -353,13 +367,120 @@ class ListTicketings extends Page
                         'panitia_pin' => $panitiaPin,
                         'video_path' => $data['video_path'] ?? null,
                         'updated_at' => now(),
-                    ]);
+                    ];
+
+                    if (auth()->user()?->hasRole('super_admin') && array_key_exists('modal_per_cetak', $data)) {
+                        $updatePayload['modal_per_cetak'] = (float) preg_replace('/[^0-9]/', '', (string) ($data['modal_per_cetak'] ?? 0));
+                    }
+
+                    DB::table('events')->where('id', $eventId)->update($updatePayload);
 
                     Notification::make()
                         ->title('Data Event & Harga berhasil diperbarui!')
                         ->success()
                         ->send();
                 }
+            });
+    }
+
+    // ==========================================
+    // FUNGSI POP-UP PENGELUARAN & MODAL PER CETAK (KHUSUS SUPER ADMIN)
+    // ==========================================
+    public function manageFinanceAction(): Action
+    {
+        return Action::make('manageFinance')
+            ->visible(fn () => auth()->user()?->hasRole('super_admin') ?? false)
+            ->modalHeading('Pengeluaran & Modal per Cetak')
+            ->modalDescription('Atur modal per lembar cetak dan daftar pengeluaran operasional event untuk menghitung laba bersih secara otomatis.')
+            ->modalWidth('2xl')
+            ->fillForm(function (array $arguments): array {
+                \App\Http\Controllers\PanitiaDashboardController::ensureColumnsExist();
+                $event = Event::find($arguments['id'] ?? null);
+                if (!$event) {
+                    return [];
+                }
+
+                $items = $event->pengeluaran_items;
+                if (is_string($items)) {
+                    $items = json_decode($items, true) ?: [];
+                }
+                if (!is_array($items)) {
+                    $items = [];
+                }
+
+                return [
+                    'modal_per_cetak' => (int) ($event->modal_per_cetak ?? 0),
+                    'pengeluaran_items' => $items,
+                ];
+            })
+            ->form([
+                TextInput::make('modal_per_cetak')
+                    ->label('Modal per Cetak (Rp / Strip)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->prefix('Rp')
+                    ->default(0)
+                    ->required()
+                    ->helperText('Biaya modal (kertas, tinta, dll.) untuk setiap 1 cetak strip. Akan dikalikan otomatis dengan total cetak event.'),
+
+                Repeater::make('pengeluaran_items')
+                    ->label('Daftar Pengeluaran Event')
+                    ->schema([
+                        TextInput::make('keterangan')
+                            ->label('Keterangan Pengeluaran')
+                            ->placeholder('Contoh: Sewa Tenant, Transport, Konsumsi Crew, Properti')
+                            ->required()
+                            ->columnSpan(2),
+                        TextInput::make('nominal')
+                            ->label('Nominal (Rp)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->prefix('Rp')
+                            ->default(0)
+                            ->required()
+                            ->columnSpan(1),
+                    ])
+                    ->columns(3)
+                    ->defaultItems(0)
+                    ->addActionLabel('+ Tambah Pengeluaran')
+                    ->reorderable(false)
+                    ->collapsible(),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                abort_unless(auth()->user()?->hasRole('super_admin'), 403, 'Hanya Super Admin yang dapat mengelola pengeluaran dan modal.');
+
+                $eventId = $arguments['id'] ?? null;
+                if (!$eventId) {
+                    return;
+                }
+
+                \App\Http\Controllers\PanitiaDashboardController::ensureColumnsExist();
+
+                $modalPerCetak = (float) preg_replace('/[^0-9]/', '', (string) ($data['modal_per_cetak'] ?? 0));
+                $rawItems = is_array($data['pengeluaran_items'] ?? null) ? $data['pengeluaran_items'] : [];
+                $cleanItems = [];
+
+                foreach ($rawItems as $item) {
+                    $ket = trim((string) ($item['keterangan'] ?? ''));
+                    $nom = (float) preg_replace('/[^0-9]/', '', (string) ($item['nominal'] ?? 0));
+                    if ($ket !== '' || $nom > 0) {
+                        $cleanItems[] = [
+                            'keterangan' => $ket !== '' ? $ket : 'Pengeluaran Lainnya',
+                            'nominal' => $nom,
+                        ];
+                    }
+                }
+
+                DB::table('events')->where('id', $eventId)->update([
+                    'modal_per_cetak' => $modalPerCetak,
+                    'pengeluaran_items' => json_encode($cleanItems),
+                    'updated_at' => now(),
+                ]);
+
+                Notification::make()
+                    ->title('Pengeluaran & Modal per Cetak berhasil disimpan!')
+                    ->success()
+                    ->send();
             });
     }
 
@@ -437,6 +558,14 @@ class ListTicketings extends Page
                         ->default(0)
                         ->required(),
 
+                    TextInput::make('modal_per_cetak')
+                        ->label('Modal per Cetak (HPP / Strip)')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->default(0)
+                        ->helperText('Khusus Super Admin: modal kertas/tinta per 1 cetak strip.')
+                        ->visible(fn () => auth()->user()?->hasRole('super_admin') ?? false),
+
                     Toggle::make('is_additional_active')
                         ->label('Aktifkan Fitur Additional?')
                         ->default(false)
@@ -505,6 +634,9 @@ class ListTicketings extends Page
                             $folderId = $response->json()['id'];
 
                             $stripPrice = (float) preg_replace('/[^0-9]/', '', (string) ($data['strip_price'] ?? 0));
+                            $modalPerCetak = (auth()->user()?->hasRole('super_admin') ?? false)
+                                ? (float) preg_replace('/[^0-9]/', '', (string) ($data['modal_per_cetak'] ?? 0))
+                                : 0;
                             $isAdditional = (bool) ($data['is_additional_active'] ?? false);
                             $additionalPrice = $isAdditional ? (float) preg_replace('/[^0-9]/', '', (string) ($data['additional_price'] ?? 0)) : 0;
                             $isBackground = (bool) ($data['is_background_active'] ?? true);
@@ -536,6 +668,7 @@ class ListTicketings extends Page
 
                             DB::table('events')->where('id', $newEvent->id)->update([
                                 'strip_price' => $stripPrice,
+                                'modal_per_cetak' => $modalPerCetak,
                                 'is_additional_active' => $isAdditional ? 1 : 0,
                                 'additional_price' => $additionalPrice,
                                 'is_background_active' => $isBackground ? 1 : 0,

@@ -2,6 +2,7 @@
 @php
     $canUpdateTicket = auth()->user()?->can('update_ticketing');
     $canDeleteTicket = auth()->user()?->can('delete_ticketing');
+    $isSuperAdmin = auth()->user()?->hasRole('super_admin') ?? false;
 @endphp
 
     <!-- Tombol Bulk Delete -->
@@ -35,6 +36,16 @@
             $panitiaUrl = url('/panitia/' . $panitiaSlug);
             $panitiaPin = trim((string) ($event->panitia_pin ?? ''));
             $isBgActive = (bool) ($event->is_background_active ?? true);
+
+            $modalPerCetak = (float) ($event->modal_per_cetak ?? 0);
+            $totalModalCetak = $modalPerCetak * $totalCetak;
+            $rawPengeluaran = $event->pengeluaran_items ?? [];
+            if (is_string($rawPengeluaran)) {
+                $rawPengeluaran = json_decode($rawPengeluaran, true) ?: [];
+            }
+            $pengeluaranItems = is_array($rawPengeluaran) ? $rawPengeluaran : [];
+            $totalPengeluaran = collect($pengeluaranItems)->sum(fn ($item) => (float) ($item['nominal'] ?? 0));
+            $labaBersih = $totalPendapatan - $bagiHasilPanitia - $totalModalCetak - $totalPengeluaran;
         @endphp
 
         <div class="bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-950/5 dark:ring-white/10 rounded-xl overflow-hidden mb-6">
@@ -59,6 +70,9 @@
                             @if($panitiaPin !== '')
                                 | PIN Panitia: <span class="font-semibold text-primary-600 dark:text-primary-400">{{ $panitiaPin }}</span>
                             @endif
+                            @if($isSuperAdmin && $modalPerCetak > 0)
+                                | Modal/Cetak: <span class="font-semibold">Rp {{ number_format($modalPerCetak, 0, ',', '.') }}</span>
+                            @endif
                         </p>
                     </div>
                 </div>
@@ -75,6 +89,19 @@
                         outlined
                     >
                         Edit
+                    </x-filament::button>
+@endif
+
+@if($isSuperAdmin)
+                    <!-- TOMBOL PENGELUARAN & MODAL PER CETAK (KHUSUS SUPER ADMIN) -->
+                    <x-filament::button 
+                        wire:click="mountAction('manageFinance', { id: {{ $event->id }} })"
+                        color="success"
+                        size="sm"
+                        icon="heroicon-o-banknotes"
+                        outlined
+                    >
+                        Pengeluaran & Modal
                     </x-filament::button>
 @endif
 
@@ -197,6 +224,93 @@
                     @endif
                 </div>
             </div>
+
+            @if($isSuperAdmin)
+            <!-- RINGKASAN KEUANGAN & LABA BERSIH (KHUSUS SUPER ADMIN) -->
+            <div class="p-4 bg-gray-50/70 dark:bg-white/[0.03] border-b border-gray-200 dark:border-white/10">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+                        Perhitungan Laba Bersih (Super Admin)
+                    </span>
+                    <button
+                        type="button"
+                        wire:click="mountAction('manageFinance', { id: {{ $event->id }} })"
+                        class="text-xs font-semibold hover:underline cursor-pointer"
+                        style="color: #0284c7;"
+                    >
+                        + Atur Modal & Pengeluaran
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-white/10">
+                        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Modal Cetak</div>
+                        <div class="text-lg font-extrabold text-gray-900 dark:text-white mt-1">
+                            Rp {{ number_format($totalModalCetak, 0, ',', '.') }}
+                        </div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            {{ $totalCetak }} Strip × Rp {{ number_format($modalPerCetak, 0, ',', '.') }}
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-white/10">
+                        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Pengeluaran Event</div>
+                        <div class="text-lg font-extrabold mt-1" style="color: #dc2626;">
+                            Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}
+                        </div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            @if(count($pengeluaranItems) > 0)
+                                {{ count($pengeluaranItems) }} item pengeluaran
+                            @else
+                                Belum ada pengeluaran
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-white/10">
+                        <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Bagi Hasil Panitia</div>
+                        <div class="text-lg font-extrabold text-gray-900 dark:text-white mt-1">
+                            Rp {{ number_format($bagiHasilPanitia, 0, ',', '.') }}
+                        </div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            {{ $sharePercent }}% dari Omzet
+                        </div>
+                    </div>
+
+                    <div
+                        class="p-3 rounded-xl border"
+                        style="{{ $labaBersih >= 0 ? 'background: rgba(22, 163, 74, 0.08); border-color: rgba(22, 163, 74, 0.35);' : 'background: rgba(220, 38, 38, 0.08); border-color: rgba(220, 38, 38, 0.35);' }}"
+                    >
+                        <div
+                            class="text-xs font-bold uppercase"
+                            style="color: {{ $labaBersih >= 0 ? '#15803d' : '#b91c1c' }};"
+                        >
+                            Laba Bersih
+                        </div>
+                        <div
+                            class="text-xl font-extrabold mt-1"
+                            style="color: {{ $labaBersih >= 0 ? '#16a34a' : '#dc2626' }};"
+                        >
+                            {{ $labaBersih < 0 ? '-Rp ' . number_format(abs($labaBersih), 0, ',', '.') : 'Rp ' . number_format($labaBersih, 0, ',', '.') }}
+                        </div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            Omzet − Modal − Pengeluaran{{ $bagiHasilPanitia > 0 ? ' − Bagi Hasil' : '' }}
+                        </div>
+                    </div>
+                </div>
+
+                @if(count($pengeluaranItems) > 0)
+                    <div class="mt-3 pt-2.5 border-t border-gray-200/70 dark:border-white/10 flex flex-wrap gap-2">
+                        @foreach($pengeluaranItems as $pItem)
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-white dark:bg-gray-900 border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300">
+                                <span class="font-medium">{{ $pItem['keterangan'] ?? 'Pengeluaran' }}:</span>
+                                <span class="font-bold" style="color: #dc2626;">Rp {{ number_format((float) ($pItem['nominal'] ?? 0), 0, ',', '.') }}</span>
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+            @endif
             
             <!-- TABEL ANTREAN -->
             <div class="overflow-x-auto">
@@ -441,12 +555,26 @@
                                 {{ $totalAdditional }} Add
                             </td>
                             <td colspan="{{ $isBgActive ? 4 : 3 }}" class="p-3 text-right">
-                                <span class="text-xs font-normal text-gray-500 dark:text-gray-400 mr-2">
-                                    Total Pendapatan:
-                                </span>
-                                <span class="text-base font-extrabold text-primary-600 dark:text-primary-400">
-                                    Rp {{ number_format($totalPendapatan, 0, ',', '.') }}
-                                </span>
+                                <div class="inline-flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+                                    <div>
+                                        <span class="text-xs font-normal text-gray-500 dark:text-gray-400 mr-1.5">
+                                            Total Pendapatan:
+                                        </span>
+                                        <span class="text-base font-extrabold text-primary-600 dark:text-primary-400">
+                                            Rp {{ number_format($totalPendapatan, 0, ',', '.') }}
+                                        </span>
+                                    </div>
+                                    @if($isSuperAdmin)
+                                        <div>
+                                            <span class="text-xs font-normal text-gray-500 dark:text-gray-400 mr-1.5">
+                                                Laba Bersih:
+                                            </span>
+                                            <span class="text-base font-extrabold" style="color: {{ $labaBersih >= 0 ? '#16a34a' : '#dc2626' }};">
+                                                {{ $labaBersih < 0 ? '-Rp ' . number_format(abs($labaBersih), 0, ',', '.') : 'Rp ' . number_format($labaBersih, 0, ',', '.') }}
+                                            </span>
+                                        </div>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     </tfoot>

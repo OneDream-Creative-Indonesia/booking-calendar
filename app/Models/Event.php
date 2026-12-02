@@ -15,6 +15,8 @@ class Event extends Model
     protected $casts = [
         'tanggal_event' => 'date',
         'is_active' => 'boolean',
+        'modal_per_cetak' => 'float',
+        'pengeluaran_items' => 'array',
     ];
     public function ticketings(): HasMany
     {
