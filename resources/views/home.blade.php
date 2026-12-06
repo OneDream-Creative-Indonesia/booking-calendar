@@ -1259,7 +1259,13 @@
 
       const blockedForDay = Array.isArray(blockedRes)
         ? blockedRes.filter(b => {
-            if (b.date !== selectedDate) return false;
+            const startD = String(b.date || '').slice(0, 10);
+            const endD = b.end_date ? String(b.end_date).slice(0, 10) : '';
+            const matchesDate = endD
+              ? (selectedDate >= startD && selectedDate <= endD)
+              : (startD === selectedDate);
+            if (!matchesDate) return false;
+
             const rawIds = Array.isArray(b.package_ids)
               ? b.package_ids
               : (typeof b.package_ids === 'string' && b.package_ids.startsWith('[') ? JSON.parse(b.package_ids || '[]') : []);
@@ -1267,11 +1273,16 @@
             return rawIds.map(Number).some(id => sameRoomPkgIds.includes(id));
           })
         : [];
-      const isFullDayBlocked = blockedForDay.some(b => !b.start_time || !b.end_time);
+      const isFullDayBlocked = blockedForDay.some(b => {
+        if (b.is_full_day || b.end_date || !b.start_time || !b.end_time) return true;
+        return normalizeTime(b.start_time) === '00:00' && normalizeTime(b.end_time) === '23:59';
+      });
 
       slotContainer.innerHTML = '';
 
       if (isFullDayBlocked) {
+        selectedTime = null;
+        if (typeof updateStep3Summary === 'function') updateStep3Summary();
         slotContainer.innerHTML = '<div style="grid-column:span 3;background:#fff;border-radius:16px;padding:18px;text-align:center;color:#CE004F;font-size:13px;font-weight:600">Maaf, tanggal ini tidak tersedia untuk booking.</div>';
         return;
       }

@@ -156,6 +156,53 @@ class BookingController extends Controller
             $reqDur = max(1, (int) ($targetPackage?->duration_minutes ?: 15));
             $reqEndMin = $reqStartMin + $reqDur;
 
+            // Cek apakah tanggal/jam diblokir pada menu Studios Unavailable (termasuk rentang tanggal seharian)
+            \App\Models\BlockedDate::ensureExtraColumns();
+            $reqDate = \Carbon\Carbon::parse($request->date)->toDateString();
+            $blockedDates = \App\Models\BlockedDate::query()
+                ->where(function ($q) use ($reqDate) {
+                    $q->whereDate('date', $reqDate)
+                      ->orWhere(function ($q2) use ($reqDate) {
+                          $q2->whereNotNull('end_date')
+                             ->whereDate('date', '<=', $reqDate)
+                             ->whereDate('end_date', '>=', $reqDate);
+                      });
+                })
+                ->get();
+
+            foreach ($blockedDates as $bd) {
+                $rawIds = $bd->package_ids;
+                if (is_string($rawIds) && str_starts_with($rawIds, '[')) {
+                    $rawIds = json_decode($rawIds, true) ?: [];
+                }
+                $pkgIds = array_map('intval', (array) $rawIds);
+                $appliesToRoom = empty($pkgIds) || !empty(array_intersect($pkgIds, $sameRoomPackageIds));
+                if (!$appliesToRoom) {
+                    continue;
+                }
+
+                $bdStartStr = substr(str_replace('.', ':', trim((string) ($bd->start_time ?? ''))), 0, 5);
+                $bdEndStr = substr(str_replace('.', ':', trim((string) ($bd->end_time ?? ''))), 0, 5);
+                $isFullDay = (bool) ($bd->is_full_day || !empty($bd->end_date) || !$bdStartStr || !$bdEndStr || ($bdStartStr === '00:00' && $bdEndStr === '23:59'));
+
+                if ($isFullDay) {
+                    return response()->json([
+                        'message' => 'Maaf, studio tidak tersedia pada tanggal yang dipilih. Silakan pilih tanggal lain.',
+                    ], 422);
+                }
+
+                [$bsH, $bsM] = array_pad(array_map('intval', explode(':', $bdStartStr)), 2, 0);
+                [$beH, $beM] = array_pad(array_map('intval', explode(':', $bdEndStr)), 2, 0);
+                $bdStartMin = $bsH * 60 + $bsM;
+                $bdEndMin = $beH * 60 + $beM;
+
+                if ($reqStartMin >= $bdStartMin && $reqStartMin < $bdEndMin) {
+                    return response()->json([
+                        'message' => "Maaf, jadwal jam {$reqTime} sedang tidak tersedia. Silakan pilih jam lain.",
+                    ], 422);
+                }
+            }
+
             if (!empty($sameRoomPackageIds)) {
                 $existingBookings = Booking::with('package:id,duration_minutes,room')
                     ->whereDate('date', $request->date)

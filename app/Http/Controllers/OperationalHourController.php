@@ -21,7 +21,8 @@ class OperationalHourController extends Controller
         ]);
     }
     public function blockedTimes(){
-        return BlockedDate::all(['date', 'start_time', 'end_time', 'package_ids']);
+        BlockedDate::ensureExtraColumns();
+        return BlockedDate::all(['date', 'end_date', 'is_full_day', 'start_time', 'end_time', 'package_ids']);
     }
     public function closedDays()
     {
