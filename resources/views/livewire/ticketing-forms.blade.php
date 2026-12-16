@@ -174,13 +174,6 @@
                                 <span>Tutup Kamera</span>
                             </button>
 
-                            <label
-                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 cursor-pointer hover:bg-gray-100"
-                            >
-                                <span>Upload / Kamera HP</span>
-                                <input type="file" accept="image/*" capture="user" class="hidden" onchange="sfHandlePhotoUpload(event)">
-                            </label>
-
                             <button
                                 type="button"
                                 id="sf-btn-clear-photo"
@@ -303,31 +296,13 @@
                             <span>Print Receipt (Struk & Barcode)</span>
                         </button>
 
-                        @if($this->isReceiptPhotoActive)
-                            <div class="flex gap-2">
-                                <label
-                                    style="flex: 1; background-color: #ffffff; color: #111827; border: 1.5px solid #d1d5db; font-weight: 700; font-size: 0.8rem; padding: 0.6rem 0.75rem; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;"
-                                >
-                                    <span>Ambil / Ganti Foto Receipt</span>
-                                    <input type="file" accept="image/*" capture="user" class="hidden" onchange="sfHandlePhotoUpload(event)">
-                                </label>
-                                <button
-                                    type="button"
-                                    onclick="sfToggleReceiptPreview()"
-                                    style="background-color: #f3f4f6; color: #374151; border: 1px solid #d1d5db; font-weight: 700; font-size: 0.8rem; padding: 0.6rem 0.85rem; border-radius: 10px; cursor: pointer;"
-                                >
-                                    Preview
-                                </button>
-                            </div>
-                        @else
-                            <button
-                                type="button"
-                                onclick="sfToggleReceiptPreview()"
-                                style="background-color: #f3f4f6; color: #374151; border: 1px solid #d1d5db; font-weight: 700; font-size: 0.8rem; padding: 0.6rem 0.85rem; border-radius: 10px; cursor: pointer;"
-                            >
-                                Preview Struk Receipt
-                            </button>
-                        @endif
+                        <button
+                            type="button"
+                            onclick="sfToggleReceiptPreview()"
+                            style="background-color: #f3f4f6; color: #374151; border: 1px solid #d1d5db; font-weight: 700; font-size: 0.8rem; padding: 0.6rem 0.85rem; border-radius: 10px; cursor: pointer;"
+                        >
+                            Preview Struk Receipt
+                        </button>
                     </div>
                 @endif
 
@@ -463,6 +438,10 @@
                 sessionStorage.removeItem('sf_receipt_photo');
             }
         } catch (e) {}
+        const regImg = document.getElementById('sf-photo-preview-img');
+        const receiptImg = document.getElementById('sf-receipt-photo-img');
+        if (regImg) delete regImg.dataset.synced;
+        if (receiptImg) delete receiptImg.dataset.synced;
         sfSyncPhotoPreviews();
     }
 
@@ -506,7 +485,7 @@
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             if (errEl) {
-                errEl.textContent = 'Browser tidak mendukung kamera langsung. Silakan gunakan tombol "Upload / Kamera HP".';
+                errEl.textContent = 'Browser/perangkat ini tidak mendukung akses kamera langsung. Pastikan mengakses melalui HTTPS dan izinkan akses kamera.';
                 errEl.classList.remove('hidden');
             }
             return;
@@ -534,7 +513,7 @@
             document.getElementById('sf-btn-open-cam')?.classList.add('hidden');
         } catch (err) {
             if (errEl) {
-                errEl.textContent = 'Tidak dapat membuka kamera (' + (err.message || 'izin ditolak') + '). Gunakan tombol "Upload / Kamera HP".';
+                errEl.textContent = 'Tidak dapat membuka kamera (' + (err.message || 'izin kamera ditolak') + '). Silakan izinkan akses kamera pada browser.';
                 errEl.classList.remove('hidden');
             }
         }
@@ -585,23 +564,6 @@
         }, 1000);
     }
 
-    function sfHandlePhotoUpload(event) {
-        const file = event.target?.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                const dataUrl = sfProcessImageToThermal(img, img.width, img.height, false);
-                sfSetStoredPhoto(dataUrl);
-                sfStopCamera();
-            };
-            img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-        event.target.value = '';
-    }
-
     function sfClearPhoto() {
         sfSetStoredPhoto('');
     }
@@ -614,7 +576,8 @@
         const regImg = document.getElementById('sf-photo-preview-img');
         const badge = document.getElementById('sf-photo-badge');
         const clearBtn = document.getElementById('sf-btn-clear-photo');
-        if (regWrap && regImg) {
+        if (regWrap && regImg && regImg.dataset.synced !== (photo ? '1' : '0')) {
+            regImg.dataset.synced = photo ? '1' : '0';
             if (photo) {
                 regImg.src = photo;
                 regWrap.classList.remove('hidden');
@@ -631,7 +594,8 @@
         // Receipt preview
         const receiptSlot = document.getElementById('sf-receipt-photo-slot');
         const receiptImg = document.getElementById('sf-receipt-photo-img');
-        if (receiptSlot && receiptImg) {
+        if (receiptSlot && receiptImg && receiptImg.dataset.synced !== (photo ? '1' : '0')) {
+            receiptImg.dataset.synced = photo ? '1' : '0';
             if (photo) {
                 receiptImg.src = photo;
                 receiptSlot.style.display = 'block';
@@ -647,6 +611,13 @@
         const container = document.getElementById(containerId);
         if (!container) return;
 
+        const clean = '*' + String(text || 'SNAPFUN').toUpperCase().replace(/[^0-9A-Z\-\.\s]/g, '') + '*';
+        // Guard against re-rendering the same barcode (prevents MutationObserver infinite loop)
+        if (container.dataset.renderedCode === clean && container.childElementCount > 0) {
+            return;
+        }
+        container.dataset.renderedCode = clean;
+
         const map = {
             '0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw',
             '5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
@@ -658,7 +629,6 @@
             'Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','*':'nwnnwnwnn'
         };
 
-        const clean = '*' + String(text || 'SNAPFUN').toUpperCase().replace(/[^0-9A-Z\-\.\s]/g, '') + '*';
         const narrow = 1.4;
         const wide = 3.2;
         const height = 38;
@@ -731,8 +701,12 @@
     });
 
     document.addEventListener('livewire:initialized', () => {
-        sfSyncPhotoPreviews();
-        sfInitReceiptView();
+        // Bersihkan foto lama jika halaman dibuka ulang pada form registrasi baru
+        if (document.getElementById('sf-reg-photo-box')) {
+            sfSetStoredPhoto('');
+        } else {
+            sfInitReceiptView();
+        }
 
         if ("Notification" in window) {
             if (Notification.permission !== "granted" && Notification.permission !== "denied") {
@@ -741,9 +715,16 @@
         }
 
         let notificationSent = false;
+        let rafPending = false;
 
         const observer = new MutationObserver(() => {
-            sfInitReceiptView();
+            if (!rafPending) {
+                rafPending = true;
+                requestAnimationFrame(() => {
+                    rafPending = false;
+                    sfInitReceiptView();
+                });
+            }
 
             const tracker = document.querySelector('.queue-tracker');
             if (tracker) {
