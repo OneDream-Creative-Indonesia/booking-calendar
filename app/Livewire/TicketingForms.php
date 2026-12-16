@@ -30,7 +30,11 @@ class TicketingForms extends Component implements HasForms
     public $drive_link = null; 
 
     public $event_id;
+    public $event_name = 'Snap Fun Photobooth';
     public $isMultipleEvents = false;
+    public $isReceiptActive = true;
+    public $isReceiptPhotoActive = true;
+    public $registered_at = null;
 
     public $nama;
     public $email;
@@ -49,19 +53,49 @@ class TicketingForms extends Component implements HasForms
         return mb_convert_case(mb_strtolower($cleaned, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
     }
 
+    protected function syncEventReceiptSettings($eventId = null): void
+    {
+        $event = null;
+        if ($eventId) {
+            $event = DB::table('events')->where('id', $eventId)->first();
+        }
+        if (!$event) {
+            $event = DB::table('events')->where('is_active', true)->orderBy('id', 'desc')->first();
+        }
+
+        if ($event) {
+            $this->event_name = $event->nama_event ?: 'Snap Fun Photobooth';
+            $this->isReceiptActive = property_exists($event, 'is_receipt_active')
+                ? (bool) $event->is_receipt_active
+                : true;
+            $this->isReceiptPhotoActive = $this->isReceiptActive && (
+                property_exists($event, 'is_receipt_photo_active')
+                    ? (bool) $event->is_receipt_photo_active
+                    : true
+            );
+        } else {
+            $this->event_name = 'Snap Fun Photobooth';
+            $this->isReceiptActive = true;
+            $this->isReceiptPhotoActive = true;
+        }
+    }
+
     public function mount()
     {
+        \App\Http\Controllers\PanitiaDashboardController::ensureColumnsExist();
         $activeEvents = DB::table('events')->where('is_active', true)->orderBy('id', 'desc')->get();
 
         if ($activeEvents->count() > 1) {
             $this->isMultipleEvents = true;
             $this->form->fill();
+            $this->syncEventReceiptSettings($activeEvents->first()->id ?? null);
         } else {
             $this->isMultipleEvents = false;
             $this->event_id = $activeEvents->first()->id ?? null;
             $this->form->fill([
                 'event_id' => $this->event_id,
             ]);
+            $this->syncEventReceiptSettings($this->event_id);
         }
     }
 
@@ -75,6 +109,8 @@ class TicketingForms extends Component implements HasForms
                         return DB::table('events')->where('is_active', true)->pluck('nama_event', 'id');
                     })
                     ->placeholder('Pilih lokasi event saat ini...')
+                    ->live()
+                    ->afterStateUpdated(fn ($state) => $this->syncEventReceiptSettings($state))
                     ->required()
                 : Hidden::make('event_id'),
 
@@ -255,6 +291,8 @@ class TicketingForms extends Component implements HasForms
         $this->queue_number = $newNumber; 
         $this->event_id = $validate['event_id'];
         $this->album_id = $albumId;
+        $this->registered_at = now()->format('d/m/Y H:i');
+        $this->syncEventReceiptSettings($validate['event_id']);
         
         // Buat URL Galeri
         $baseUrl = config('services.snaplink.url') ?: 'https://send.snapfunstudio.id';

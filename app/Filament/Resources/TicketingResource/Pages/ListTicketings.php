@@ -269,6 +269,8 @@ class ListTicketings extends Page
                     'is_additional_active' => (bool) ($event->is_additional_active ?? false),
                     'additional_price' => (int) ($event->additional_price ?? 0),
                     'is_background_active' => (bool) ($event->is_background_active ?? true),
+                    'is_receipt_active' => (bool) ($event->is_receipt_active ?? true),
+                    'is_receipt_photo_active' => (bool) ($event->is_receipt_photo_active ?? true),
                     'revenue_share_percent' => (float) ($event->revenue_share_percent ?? 0),
                     'panitia_pin' => $event->panitia_pin ?? '',
                     'video_path' => $event->video_path ?? null,
@@ -319,6 +321,21 @@ class ListTicketings extends Page
                 Toggle::make('is_background_active')
                     ->label('Aktifkan Pilihan Background (1 & 2)?')
                     ->default(true),
+                Toggle::make('is_receipt_active')
+                    ->label('Aktifkan Fitur Print Receipt (Struk & Barcode)?')
+                    ->default(true)
+                    ->live()
+                    ->afterStateUpdated(function ($state, Set $set) {
+                        if (!$state) {
+                            $set('is_receipt_photo_active', false);
+                        }
+                    })
+                    ->helperText('Menampilkan tombol cetak struk berisi nomor antrean & QR/Barcode pada halaman registrasi /photobooth.'),
+                Toggle::make('is_receipt_photo_active')
+                    ->label('Aktifkan Fitur Foto Receipt Photobooth?')
+                    ->default(true)
+                    ->visible(fn (Get $get): bool => (bool) $get('is_receipt_active'))
+                    ->helperText('Jika aktif, pengunjung dapat mengambil foto saat registrasi agar tercetak pada receipt photobooth.'),
                 TextInput::make('revenue_share_percent')
                     ->label('Bagi Hasil Panitia (%)')
                     ->numeric()
@@ -341,6 +358,8 @@ class ListTicketings extends Page
                     $isAdditional = (bool) ($data['is_additional_active'] ?? false);
                     $additionalPrice = $isAdditional ? (float) preg_replace('/[^0-9]/', '', (string) ($data['additional_price'] ?? 0)) : 0;
                     $isBackground = (bool) ($data['is_background_active'] ?? true);
+                    $isReceipt = (bool) ($data['is_receipt_active'] ?? true);
+                    $isReceiptPhoto = $isReceipt && (bool) ($data['is_receipt_photo_active'] ?? true);
                     $sharePercent = max(0, min(100, (float) ($data['revenue_share_percent'] ?? 0)));
                     $panitiaPin = trim((string) ($data['panitia_pin'] ?? '')) ?: null;
 
@@ -363,6 +382,8 @@ class ListTicketings extends Page
                         'is_additional_active' => $isAdditional ? 1 : 0,
                         'additional_price' => $additionalPrice,
                         'is_background_active' => $isBackground ? 1 : 0,
+                        'is_receipt_active' => $isReceipt ? 1 : 0,
+                        'is_receipt_photo_active' => $isReceiptPhoto ? 1 : 0,
                         'revenue_share_percent' => $sharePercent,
                         'panitia_pin' => $panitiaPin,
                         'video_path' => $data['video_path'] ?? null,
@@ -588,6 +609,22 @@ class ListTicketings extends Page
                         ->label('Aktifkan Pilihan Background (1 & 2)?')
                         ->default(true),
 
+                    Toggle::make('is_receipt_active')
+                        ->label('Aktifkan Fitur Print Receipt (Struk & Barcode)?')
+                        ->default(true)
+                        ->live()
+                        ->afterStateUpdated(function ($state, Set $set) {
+                            if (!$state) {
+                                $set('is_receipt_photo_active', false);
+                            }
+                        }),
+
+                    Toggle::make('is_receipt_photo_active')
+                        ->label('Aktifkan Fitur Foto Receipt Photobooth?')
+                        ->default(true)
+                        ->visible(fn (Get $get): bool => (bool) $get('is_receipt_active'))
+                        ->helperText('Bisa dimatikan jika tidak ingin fitur kamera foto di form registrasi.'),
+
                     TextInput::make('revenue_share_percent')
                         ->label('Bagi Hasil Panitia (%)')
                         ->numeric()
@@ -640,6 +677,8 @@ class ListTicketings extends Page
                             $isAdditional = (bool) ($data['is_additional_active'] ?? false);
                             $additionalPrice = $isAdditional ? (float) preg_replace('/[^0-9]/', '', (string) ($data['additional_price'] ?? 0)) : 0;
                             $isBackground = (bool) ($data['is_background_active'] ?? true);
+                            $isReceipt = (bool) ($data['is_receipt_active'] ?? true);
+                            $isReceiptPhoto = $isReceipt && (bool) ($data['is_receipt_photo_active'] ?? true);
                             $sharePercent = max(0, min(100, (float) ($data['revenue_share_percent'] ?? 0)));
                             $panitiaPin = trim((string) ($data['panitia_pin'] ?? '')) ?: null;
 
@@ -660,6 +699,8 @@ class ListTicketings extends Page
                                 'is_additional_active' => $isAdditional,
                                 'additional_price' => $additionalPrice,
                                 'is_background_active' => $isBackground,
+                                'is_receipt_active' => $isReceipt,
+                                'is_receipt_photo_active' => $isReceiptPhoto,
                                 'revenue_share_percent' => $sharePercent,
                                 'panitia_pin' => $panitiaPin,
                                 'video_path' => $data['video_path'] ?? null,
@@ -672,6 +713,8 @@ class ListTicketings extends Page
                                 'is_additional_active' => $isAdditional ? 1 : 0,
                                 'additional_price' => $additionalPrice,
                                 'is_background_active' => $isBackground ? 1 : 0,
+                                'is_receipt_active' => $isReceipt ? 1 : 0,
+                                'is_receipt_photo_active' => $isReceiptPhoto ? 1 : 0,
                                 'revenue_share_percent' => $sharePercent,
                                 'panitia_pin' => $panitiaPin,
                                 'video_path' => $data['video_path'] ?? null,

@@ -14,7 +14,7 @@ class PanitiaDashboardController extends Controller
     public static function ensureColumnsExist(): void
     {
         try {
-            if (\Illuminate\Support\Facades\Cache::get('panitia_events_cols_v3')) {
+            if (\Illuminate\Support\Facades\Cache::get('panitia_events_cols_v4')) {
                 return;
             }
             if (Schema::hasTable('events')) {
@@ -43,6 +43,16 @@ class PanitiaDashboardController extends Controller
                         $table->longText('pengeluaran_items')->nullable();
                     });
                 }
+                if (!Schema::hasColumn('events', 'is_receipt_active')) {
+                    Schema::table('events', function ($table) {
+                        $table->boolean('is_receipt_active')->default(true);
+                    });
+                }
+                if (!Schema::hasColumn('events', 'is_receipt_photo_active')) {
+                    Schema::table('events', function ($table) {
+                        $table->boolean('is_receipt_photo_active')->default(true);
+                    });
+                }
             }
             if (Schema::hasTable('ticketings')) {
                 if (!Schema::hasColumn('ticketings', 'bg_choice')) {
@@ -51,7 +61,7 @@ class PanitiaDashboardController extends Controller
                     });
                 }
             }
-            \Illuminate\Support\Facades\Cache::forever('panitia_events_cols_v3', true);
+            \Illuminate\Support\Facades\Cache::forever('panitia_events_cols_v4', true);
         } catch (\Throwable $e) {
             // Ignore if DB is read-only or not yet migrated
         }
