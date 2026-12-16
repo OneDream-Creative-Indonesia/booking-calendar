@@ -95,7 +95,7 @@ class GoogleDriveService
             return null;
         }
 
-        $response = Http::withoutVerifying()->asForm()->post('https://oauth2.googleapis.com/token', [
+        $response = Http::connectTimeout(4)->timeout(8)->withoutVerifying()->asForm()->post('https://oauth2.googleapis.com/token', [
             'client_id' => $this->clientId,
             'client_secret' => $this->clientSecret,
             'refresh_token' => $tokens['refresh_token'],

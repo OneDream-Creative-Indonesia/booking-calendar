@@ -187,137 +187,154 @@ class TicketingForms extends Component implements HasForms
 
         $this->isSubmitting = true;
 
-        if (empty($validate['event_id'])) {
-            $activeEvent = DB::table('events')->where('is_active', true)->orderBy('id', 'desc')->first();
-            if ($activeEvent) {
-                $validate['event_id'] = $activeEvent->id;
-            }
-        }
-
-        // Format nama menjadi huruf besar di tiap awal kata (Title Case)
-        $validate['nama'] = self::formatTitleCaseName($validate['nama']);
-        $validate['email'] = strtolower(trim((string) $validate['email']));
-
-        $newNumber = 'SF001';
-        $insertedId = null;
-
-        DB::transaction(function () use (&$newNumber, &$insertedId, $validate) {
-            $query = DB::table('ticketings');
-            
-            if (empty($validate['event_id'])) {
-                $query->whereNull('event_id');
-            } else {
-                $query->where('event_id', $validate['event_id']);
-            }
-
-            $lastTicket = $query->orderBy('id', 'desc')->lockForUpdate()->first();
-            
-            if ($lastTicket && $lastTicket->queue_number) {
-                $lastNumber = (int) str_replace('SF', '', $lastTicket->queue_number);
-                $newNumber = 'SF' . str_pad($lastNumber + 1, 3, '0', STR_PAD_LEFT);
-            }
-
-            $validate['queue_number'] = $newNumber; 
-            $validate['status'] = 'menunggu';
-            $validate['created_at'] = now();
-            $validate['updated_at'] = now();
-
-            $insertedId = DB::table('ticketings')->insertGetId($validate);
-        });
-        
-        $angkaAntrean = (int) str_replace('SF', '', $newNumber);
-        $nomorFormat = str_pad($angkaAntrean, 2, '0', STR_PAD_LEFT);
-        
-        // PERTAHANKAN HURUF BESAR & KECIL SESUAI INPUT REGISTRASI
-        $namaAsli = $validate['nama']; 
-        $namaFolderDrive = $nomorFormat . ' ' . $namaAsli;
-
-        $event = null;
-        $folderUtamaDriveId = null;
-        $groupName = 'Antrean Tanpa Event';
-
-        if (!empty($validate['event_id'])) {
-            $event = DB::table('events')->where('id', $validate['event_id'])->first();
-            if ($event) {
-                $folderUtamaDriveId = $event->gdrive_folder_id;
-                $groupName = $event->nama_event . ' - ' . $event->tanggal_event;
-            }
-        }
-
-        if (!$folderUtamaDriveId) {
-            $setting = DB::table('settings')->where('key', 'google_upload_folder')->first();
-            if ($setting) {
-                $folderUtamaDriveId = json_decode($setting->value, true)['folder_id'] ?? null;
-            }
-        }
-        
-        $driveData = $this->createDriveFolder($namaFolderDrive, $folderUtamaDriveId);
-        $childFolderId = $driveData['id'] ?? null;
-        $driveLink = $childFolderId 
-            ? ('https://drive.google.com/drive/folders/' . $childFolderId) 
-            : ($driveData['webViewLink'] ?? null);
-
-        $existingAlbum = DB::table('albums')
-            ->where('group_name', $groupName)
-            ->where('name', $namaFolderDrive)
-            ->first();
-
-        if ($existingAlbum) {
-            $albumId = $existingAlbum->id;
-            DB::table('albums')->where('id', $albumId)->update([
-                'name' => $namaFolderDrive,
-                'phone' => $validate['telpon'],
-                'paket' => 'Photobooth',
-                'folder_id' => $childFolderId ?? $existingAlbum->folder_id,
-                'drive_link' => $driveLink ?? $existingAlbum->drive_link,
-            ]);
-        } else {
-            $albumId = strtoupper(Str::random(6));
-            DB::table('albums')->insert([
-                'id' => $albumId,
-                'name' => $namaFolderDrive,
-                'phone' => $validate['telpon'],
-                'paket' => 'Photobooth',
-                'drive_link' => $driveLink,
-                'folder_id' => $childFolderId,
-                'group_name' => $groupName, 
-                'expires_at' => now()->addDays(14)->timestamp,
-                'created_at' => now()->timestamp,
-            ]);
-        }
-
-        // Set properties komponen
-        $this->customer_id = $insertedId;
-        $this->queue_number = $newNumber; 
-        $this->event_id = $validate['event_id'];
-        $this->album_id = $albumId;
-        $this->registered_at = now()->format('d/m/Y H:i');
-        $this->syncEventReceiptSettings($validate['event_id']);
-        
-        // Buat URL Galeri
-        $baseUrl = config('services.snaplink.url') ?: 'https://send.snapfunstudio.id';
-        $this->drive_link = rtrim($baseUrl, '/') . '/gallery/' . $albumId; 
-
-        // MULAI DARI SINI: KODE KIRIM EMAIL OTOMATIS
         try {
-            $emailData = [
-                'nama' => $validate['nama'],
-                'queue_number' => $newNumber,
-                'album_id' => $albumId,
-                'drive_link' => $this->drive_link
-            ];
+            if (empty($validate['event_id'])) {
+                $activeEvent = DB::table('events')->where('is_active', true)->orderBy('id', 'desc')->first();
+                if ($activeEvent) {
+                    $validate['event_id'] = $activeEvent->id;
+                }
+            }
 
-            Mail::to($validate['email'])->send(new PhotoboothTicketMail($emailData));
-        } catch (\Exception $e) {
-            // Biarkan lewat jika email gagal agar customer tetap berhasil masuk antrean
+            // Format nama menjadi huruf besar di tiap awal kata (Title Case)
+            $validate['nama'] = self::formatTitleCaseName($validate['nama']);
+            $validate['email'] = strtolower(trim((string) $validate['email']));
+
+            $newNumber = 'SF001';
+            $insertedId = null;
+
+            DB::transaction(function () use (&$newNumber, &$insertedId, $validate) {
+                $query = DB::table('ticketings');
+                
+                if (empty($validate['event_id'])) {
+                    $query->whereNull('event_id');
+                } else {
+                    $query->where('event_id', $validate['event_id']);
+                }
+
+                $lastTicket = $query->orderBy('id', 'desc')->lockForUpdate()->first();
+                
+                if ($lastTicket && $lastTicket->queue_number) {
+                    $lastNumber = (int) str_replace('SF', '', $lastTicket->queue_number);
+                    $newNumber = 'SF' . str_pad($lastNumber + 1, 3, '0', STR_PAD_LEFT);
+                }
+
+                $validate['queue_number'] = $newNumber; 
+                $validate['status'] = 'menunggu';
+                $validate['created_at'] = now();
+                $validate['updated_at'] = now();
+
+                $insertedId = DB::table('ticketings')->insertGetId($validate);
+            });
+            
+            $angkaAntrean = (int) str_replace('SF', '', $newNumber);
+            $nomorFormat = str_pad($angkaAntrean, 2, '0', STR_PAD_LEFT);
+            
+            $namaAsli = $validate['nama']; 
+            $namaFolderDrive = $nomorFormat . ' ' . $namaAsli;
+
+            $event = null;
+            $folderUtamaDriveId = null;
+            $groupName = 'Antrean Tanpa Event';
+
+            if (!empty($validate['event_id'])) {
+                $event = DB::table('events')->where('id', $validate['event_id'])->first();
+                if ($event) {
+                    $folderUtamaDriveId = $event->gdrive_folder_id;
+                    $groupName = $event->nama_event . ' - ' . $event->tanggal_event;
+                }
+            }
+
+            if (!$folderUtamaDriveId) {
+                $setting = DB::table('settings')->where('key', 'google_upload_folder')->first();
+                if ($setting) {
+                    $folderUtamaDriveId = json_decode($setting->value, true)['folder_id'] ?? null;
+                }
+            }
+
+            // Simpan record album terlebih dahulu agar response ke customer instan (< 1 detik)
+            $existingAlbum = DB::table('albums')
+                ->where('group_name', $groupName)
+                ->where('name', $namaFolderDrive)
+                ->first();
+
+            if ($existingAlbum) {
+                $albumId = $existingAlbum->id;
+                DB::table('albums')->where('id', $albumId)->update([
+                    'name' => $namaFolderDrive,
+                    'phone' => $validate['telpon'],
+                    'paket' => 'Photobooth',
+                ]);
+            } else {
+                $albumId = strtoupper(Str::random(6));
+                DB::table('albums')->insert([
+                    'id' => $albumId,
+                    'name' => $namaFolderDrive,
+                    'phone' => $validate['telpon'],
+                    'paket' => 'Photobooth',
+                    'drive_link' => null,
+                    'folder_id' => null,
+                    'group_name' => $groupName, 
+                    'expires_at' => now()->addDays(14)->timestamp,
+                    'created_at' => now()->timestamp,
+                ]);
+            }
+
+            // Set properties komponen untuk langsung tampilkan antrean, QR, dan Receipt
+            $this->customer_id = $insertedId;
+            $this->queue_number = $newNumber; 
+            $this->event_id = $validate['event_id'];
+            $this->album_id = $albumId;
+            $this->registered_at = now()->format('d/m/Y H:i');
+            $this->syncEventReceiptSettings($validate['event_id']);
+            
+            // Buat URL Galeri
+            $baseUrl = config('services.snaplink.url') ?: 'https://send.snapfunstudio.id';
+            $galleryUrl = rtrim($baseUrl, '/') . '/gallery/' . $albumId;
+            $this->drive_link = $galleryUrl;
+
+            $customerEmail = $validate['email'];
+            $customerName = $validate['nama'];
+
+            // Jalankan pembuatan folder Google Drive & pengiriman email SETELAH response dikirim ke browser
+            dispatch(function () use ($namaFolderDrive, $folderUtamaDriveId, $albumId, $customerEmail, $customerName, $newNumber, $galleryUrl) {
+                try {
+                    $driveData = self::createDriveFolderStatic($namaFolderDrive, $folderUtamaDriveId);
+                    $childFolderId = $driveData['id'] ?? null;
+                    $driveLink = $childFolderId
+                        ? ('https://drive.google.com/drive/folders/' . $childFolderId)
+                        : ($driveData['webViewLink'] ?? null);
+
+                    if ($childFolderId || $driveLink) {
+                        DB::table('albums')->where('id', $albumId)->update([
+                            'folder_id' => $childFolderId,
+                            'drive_link' => $driveLink,
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    \Log::warning('Gagal membuat folder GDrive (afterResponse): ' . $e->getMessage());
+                }
+
+                try {
+                    $emailData = [
+                        'nama' => $customerName,
+                        'queue_number' => $newNumber,
+                        'album_id' => $albumId,
+                        'drive_link' => $galleryUrl,
+                    ];
+
+                    Mail::to($customerEmail)->send(new PhotoboothTicketMail($emailData));
+                } catch (\Throwable $e) {
+                    \Log::warning('Gagal kirim email tiket photobooth (afterResponse): ' . $e->getMessage());
+                }
+            })->afterResponse();
+
+            $this->isSuccess = true;
+        } finally {
+            $this->isSubmitting = false;
         }
-        // BATAS KODE KIRIM EMAIL
-
-        $this->isSuccess = true;
-        $this->isSubmitting = false;
     }
 
-    private function createDriveFolder($folderName, $parentFolderId)
+    private static function createDriveFolderStatic($folderName, $parentFolderId)
     {
         try {
             $drive = app(GoogleDriveService::class);
@@ -331,7 +348,7 @@ class TicketingForms extends Component implements HasForms
                 $escapedName = addslashes($folderName);
                 $checkQuery = "mimeType='application/vnd.google-apps.folder' and name='{$escapedName}' and '{$parentFolderId}' in parents and trashed=false";
                 
-                $checkResponse = Http::withToken($accessToken)
+                $checkResponse = Http::connectTimeout(4)->timeout(8)->withToken($accessToken)
                     ->get('https://www.googleapis.com/drive/v3/files', [
                         'q' => $checkQuery,
                         'fields' => 'files(id, name, webViewLink)',
@@ -342,7 +359,7 @@ class TicketingForms extends Component implements HasForms
                 }
             }
 
-            $response = Http::withToken($accessToken)
+            $response = Http::connectTimeout(4)->timeout(8)->withToken($accessToken)
                 ->post('https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink', [
                     'name' => $folderName,
                     'mimeType' => 'application/vnd.google-apps.folder',
@@ -354,7 +371,7 @@ class TicketingForms extends Component implements HasForms
             }
             
             return null;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return null;
         }
     }
