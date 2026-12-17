@@ -114,4 +114,32 @@ class Package extends Model implements HasMedia
     {
         return $this->belongsToMany(Background::class);
     }
+
+    public function effectiveIncludedPeople(): int
+    {
+        if (!empty($this->included_people) && (int) $this->included_people > 0) {
+            return (int) $this->included_people;
+        }
+
+        $desc = (string) ($this->description ?? '');
+        if (preg_match('/(?:buat|untuk|include|termasuk)\s*(\d+)\s*orang/i', $desc, $m)) {
+            return max(1, (int) $m[1]);
+        }
+
+        return ((int) $this->id === 2) ? 2 : 1;
+    }
+
+    public function effectiveMaxPeople(): int
+    {
+        if (!empty($this->max_people) && (int) $this->max_people > 0) {
+            return (int) $this->max_people;
+        }
+
+        $desc = (string) ($this->description ?? '');
+        if (preg_match('/(?:max(?:imal)?|maks(?:imal)?)\s*(\d+)\s*orang/i', $desc, $mMax)) {
+            return max(1, (int) $mMax[1]);
+        }
+
+        return 8;
+    }
 }

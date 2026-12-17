@@ -147,6 +147,13 @@ class BookingController extends Controller
         try {
             Package::ensureExtraColumns();
             $targetPackage = Package::find($request->package_id);
+            $maxPeople = $targetPackage ? $targetPackage->effectiveMaxPeople() : 8;
+            if ((int) $request->people_count > $maxPeople) {
+                return response()->json([
+                    'message' => "Maaf, paket {$targetPackage->title} maksimal hanya untuk {$maxPeople} orang.",
+                ], 422);
+            }
+
             $targetRoom = Package::normalizeRoom($targetPackage?->room ?? null);
             $sameRoomPackageIds = Package::packageIdsInSameRoom($request->package_id);
 

@@ -131,8 +131,12 @@ class BookingWizard extends Component implements HasForms
                             ])
                             ->required(),
                         Select::make('people_count')
-                            ->label('Jumlah Orang (Lebih dari 2 orang +25k/orang)')
-                            ->options(array_combine(range(1, 15), range(1, 15)))
+                            ->label('Jumlah Orang')
+                            ->options(function ($get) {
+                                $pkg = $get('package') ? \App\Models\Package::find($get('package')) : null;
+                                $max = $pkg ? $pkg->effectiveMaxPeople() : 8;
+                                return array_combine(range(1, $max), range(1, $max));
+                            })
                             ->required(),
                         Placeholder::make('dp_info')
                             ->label('Down Payment (DP)')
@@ -227,6 +231,12 @@ class BookingWizard extends Component implements HasForms
 
         if (!$package) {
             session()->flash('error', 'Paket tidak ditemukan.');
+            return;
+        }
+
+        $maxPeople = $package->effectiveMaxPeople();
+        if ((int) $this->people_count > $maxPeople) {
+            $this->addError('people_count', "Paket {$package->title} maksimal hanya untuk {$maxPeople} orang.");
             return;
         }
 

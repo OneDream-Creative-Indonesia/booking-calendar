@@ -1414,6 +1414,8 @@
         selectEl.appendChild(opt);
       }
       selectEl.value = String(Math.min(prevVal, maxPeople));
+      selectEl.disabled = maxPeople <= 1;
+      selectEl.style.cursor = maxPeople <= 1 ? 'not-allowed' : 'pointer';
     }
 
     // Summary header pill
@@ -1424,10 +1426,14 @@
 
     // Extra person note from DB
     const extraNoteEl = document.getElementById('extra-person-note');
-    if (extraFee > 0) {
-      extraNoteEl.textContent = `(Kalau lebih dari ${includedPeople} orang, tambah ${formatRupiah(extraFee)} per orang ya)*`;
+    if (maxPeople <= 1) {
+      extraNoteEl.textContent = `(Khusus maksimal 1 orang)*`;
+    } else if (maxPeople <= includedPeople) {
+      extraNoteEl.textContent = `(Maksimal ${maxPeople} orang)*`;
+    } else if (extraFee > 0) {
+      extraNoteEl.textContent = `(Maksimal ${maxPeople} orang • lebih dari ${includedPeople} orang +${formatRupiah(extraFee)}/orang)*`;
     } else {
-      extraNoteEl.textContent = `(Termasuk hingga ${includedPeople} orang)*`;
+      extraNoteEl.textContent = `(Maksimal ${maxPeople} orang)*`;
     }
 
     // DP Card & Agreement Checkbox from DB
@@ -1610,6 +1616,12 @@
     }
 
     const info = computePriceBreakdown();
+    const maxPeople = Number(selectedPackage?.max_people) || 8;
+    if (info.peopleCount > maxPeople) {
+      showToast(`Maaf, paket ${selectedPackage?.title || 'ini'} maksimal hanya untuk ${maxPeople} orang.`);
+      return;
+    }
+
     const submitBtn = document.getElementById('submit-booking-btn');
     if (submitBtn) {
       submitBtn.disabled = true;

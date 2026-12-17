@@ -57,13 +57,23 @@ class PackageResource extends Resource
             TextInput::make('included_people')
                 ->label('Untuk Berapa Orang (Kuota Paket)')
                 ->numeric()
+                ->minValue(1)
                 ->default(1)
+                ->required()
                 ->placeholder('Contoh: 1 atau 2'),
 
             TextInput::make('max_people')
                 ->label('Maksimal Orang')
                 ->numeric()
-                ->placeholder('Contoh: 5 atau 8'),
+                ->minValue(1)
+                ->default(1)
+                ->required()
+                ->gte('included_people')
+                ->placeholder('Contoh: 1, 5, atau 8')
+                ->helperText('Batas maksimal jumlah orang yang bisa booking paket ini. Isi 1 jika paket khusus untuk 1 orang saja.')
+                ->validationMessages([
+                    'gte' => 'Maksimal orang tidak boleh lebih kecil dari kuota paket.',
+                ]),
 
             TextInput::make('extras_people')
                 ->label('Harga per Orang Tambahan (Rp)')
@@ -115,6 +125,11 @@ class PackageResource extends Resource
             Tables\Columns\TextColumn::make('extras_people')
                 ->formatStateUsing(fn ($state) => 'Rp ' . number_format($state, 0, ',', '.'))
                 ->label('Harga per Orang Tambahan'),
+            Tables\Columns\TextColumn::make('max_people')
+                ->label('Kuota / Maks. Orang')
+                ->badge()
+                ->getStateUsing(fn (Package $record) => $record->effectiveIncludedPeople() . ' / Maks. ' . $record->effectiveMaxPeople() . ' org')
+                ->color(fn (Package $record) => $record->effectiveMaxPeople() <= 1 ? 'danger' : 'success'),
             Tables\Columns\TextColumn::make('duration_minutes')->label('Durasi (menit)'),
         ]) ->filters([
             Tables\Filters\SelectFilter::make('room')

@@ -54,6 +54,19 @@ class BookingResource extends Resource
                 Forms\Components\TextInput::make('people_count')
                     ->label('Jumlah Orang')
                     ->numeric()
+                    ->minValue(1)
+                    ->maxValue(function (Get $get) {
+                        $pkgId = $get('package_id');
+                        if (!$pkgId) return 15;
+                        $pkg = \App\Models\Package::find($pkgId);
+                        return $pkg ? $pkg->effectiveMaxPeople() : 15;
+                    })
+                    ->helperText(function (Get $get) {
+                        $pkgId = $get('package_id');
+                        if (!$pkgId) return null;
+                        $pkg = \App\Models\Package::find($pkgId);
+                        return $pkg ? ('Maksimal ' . $pkg->effectiveMaxPeople() . ' orang untuk paket ini.') : null;
+                    })
                     ->required(),
 
                 Forms\Components\DatePicker::make('date')
