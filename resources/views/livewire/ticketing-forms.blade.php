@@ -111,7 +111,7 @@
 
                 <div id="sf-bt-modal-msg" style="display:none;font-size:11px;font-weight:600;padding:8px 10px;border-radius:8px;margin-top:6px;"></div>
                 <div style="font-size:10px;color:#6b7280;margin-top:8px;line-height:1.45;">
-                    <strong>Android:</strong> Chrome (Bluetooth) • <strong>Windows:</strong> Chrome/Edge (Bluetooth atau COM/USB) • <strong>iOS:</strong> Bluefy (Bluetooth) / Safari (Print biasa).
+                    <strong>Auto-Reconnect:</strong> Windows (COM/USB) otomatis terhubung ulang saat reload. Di Chrome Android, aktifkan <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> agar otomatis terhubung saat reload, atau gunakan tombol <strong>Registrasi Pelanggan Baru</strong> agar tidak perlu reload.
                 </div>
             </div>
         </div>
@@ -422,6 +422,15 @@
                             style="background-color: #f3f4f6; color: #374151; border: 1px solid #d1d5db; font-weight: 700; font-size: 0.8rem; padding: 0.6rem 0.85rem; border-radius: 10px; cursor: pointer;"
                         >
                             Preview Struk Receipt
+                        </button>
+
+                        <button
+                            type="button"
+                            onclick="sfSetStoredPhoto(''); window.__sfAutoPrintedQueue = null;"
+                            wire:click="resetForNextCustomer"
+                            style="background-color: #ffffff; color: #1759CA; border: 1.5px solid #1759CA; font-weight: 800; font-size: 0.85rem; padding: 0.7rem 1rem; border-radius: 10px; cursor: pointer;"
+                        >
+                            + Registrasi Pelanggan Baru (Tanpa Reload)
                         </button>
                     </div>
                 @endif
@@ -771,6 +780,7 @@
     window.__sfBtChar = window.__sfBtChar || null;
     window.__sfSerialPort = window.__sfSerialPort || null;
     window.__sfBtPrinting = false;
+    window.__sfBtManualDisconnect = false;
     window.__sfAutoPrintedQueue = null;
 
     const SF_BT_SERVICES = [
@@ -929,6 +939,63 @@
         }
     }
 
+    async function sfAttachBleDevice(device, silent = false) {
+        if (!device) return false;
+        if (!device.__sfListenerAttached) {
+            device.__sfListenerAttached = true;
+            device.addEventListener('gattserverdisconnected', () => {
+                window.__sfBtChar = null;
+                sfUpdateBtUi();
+                // Auto-reconnect diam-diam jika terputus tanpa klik Putuskan
+                if (!window.__sfBtManualDisconnect && sfIsBtEnabled()) {
+                    setTimeout(() => {
+                        if (!sfIsBleConnected() && !window.__sfBtManualDisconnect) {
+                            sfAttachBleDevice(device, true).catch(() => {});
+                        }
+                    }, 1500);
+                }
+            });
+        }
+
+        const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        let writeChar = null;
+
+        for (const svc of services) {
+            try {
+                const chars = await svc.getCharacteristics();
+                for (const ch of chars) {
+                    if (ch.properties.writeWithoutResponse || ch.properties.write) {
+                        writeChar = ch;
+                        break;
+                    }
+                }
+                if (writeChar) break;
+            } catch (e) {}
+        }
+
+        if (!writeChar) {
+            if (!silent) {
+                sfShowBtModalMsg('Karakteristik tulis BLE tidak ditemukan. Di Windows, coba tombol "COM / USB (Windows)".', true);
+            }
+            return false;
+        }
+
+        window.__sfBtManualDisconnect = false;
+        window.__sfBtDevice = device;
+        window.__sfBtChar = writeChar;
+        try {
+            localStorage.setItem('sf_bt_last_type', 'ble');
+            localStorage.setItem('sf_bt_last_id', device.id || '');
+            localStorage.setItem('sf_bt_last_name', device.name || '');
+        } catch (e) {}
+        sfUpdateBtUi();
+        if (!silent) {
+            sfShowBtModalMsg('Berhasil terhubung ke ' + (device.name || 'Printer Bluetooth') + '!', false);
+        }
+        return true;
+    }
+
     async function sfConnectBluetooth() {
         if (!navigator.bluetooth) {
             sfShowBtModalMsg(
@@ -945,37 +1012,7 @@
                 acceptAllDevices: true,
                 optionalServices: SF_BT_SERVICES,
             });
-            device.addEventListener('gattserverdisconnected', () => {
-                window.__sfBtChar = null;
-                sfUpdateBtUi();
-            });
-            const server = await device.gatt.connect();
-            const services = await server.getPrimaryServices();
-            let writeChar = null;
-
-            for (const svc of services) {
-                try {
-                    const chars = await svc.getCharacteristics();
-                    for (const ch of chars) {
-                        if (ch.properties.writeWithoutResponse || ch.properties.write) {
-                            writeChar = ch;
-                            break;
-                        }
-                    }
-                    if (writeChar) break;
-                } catch (e) {}
-            }
-
-            if (!writeChar) {
-                sfShowBtModalMsg('Karakteristik tulis BLE tidak ditemukan. Di Windows, coba tombol "COM / USB (Windows)".', true);
-                return false;
-            }
-
-            window.__sfBtDevice = device;
-            window.__sfBtChar = writeChar;
-            sfUpdateBtUi();
-            sfShowBtModalMsg('Berhasil terhubung ke ' + (device.name || 'Printer Bluetooth') + '!', false);
-            return true;
+            return await sfAttachBleDevice(device, false);
         } catch (err) {
             if (err && err.name === 'NotFoundError') {
                 sfShowBtModalMsg('Pemilihan printer dibatalkan.', true);
@@ -984,6 +1021,34 @@
             }
             return false;
         }
+    }
+
+    async function sfAttachSerialPort(port, silent = false) {
+        if (!port) return false;
+        try {
+            if (!port.writable) {
+                await port.open({ baudRate: 9600 });
+            }
+        } catch (openErr) {
+            if (!port.writable) throw openErr;
+        }
+        if (!port.__sfListenerAttached) {
+            port.__sfListenerAttached = true;
+            port.addEventListener('disconnect', () => {
+                window.__sfSerialPort = null;
+                sfUpdateBtUi();
+            });
+        }
+        window.__sfBtManualDisconnect = false;
+        window.__sfSerialPort = port;
+        try {
+            localStorage.setItem('sf_bt_last_type', 'serial');
+        } catch (e) {}
+        sfUpdateBtUi();
+        if (!silent) {
+            sfShowBtModalMsg('Berhasil terhubung ke Port Serial / COM / USB!', false);
+        }
+        return true;
     }
 
     // Web Serial API untuk Windows / macOS Chrome & Edge (RPP02N Bluetooth Classic COM Port atau Kabel USB)
@@ -995,20 +1060,7 @@
         try {
             sfShowBtModalMsg('Pilih port COM Bluetooth (RPP02N) atau USB printer...', false);
             const port = await navigator.serial.requestPort();
-            try {
-                await port.open({ baudRate: 9600 });
-            } catch (openErr) {
-                // Jika sudah terbuka sebelumnya, lanjut pakai
-                if (!port.writable) throw openErr;
-            }
-            port.addEventListener('disconnect', () => {
-                window.__sfSerialPort = null;
-                sfUpdateBtUi();
-            });
-            window.__sfSerialPort = port;
-            sfUpdateBtUi();
-            sfShowBtModalMsg('Berhasil terhubung ke Port Serial / COM / USB!', false);
-            return true;
+            return await sfAttachSerialPort(port, false);
         } catch (err) {
             if (err && err.name === 'NotFoundError') {
                 sfShowBtModalMsg('Pemilihan port dibatalkan.', true);
@@ -1019,7 +1071,71 @@
         }
     }
 
+    // Auto-Reconnect otomatis setelah reload halaman (Windows Serial COM/USB & BLE getDevices)
+    async function sfAutoReconnectPrinter() {
+        if (!sfIsBtEnabled() || sfIsBtConnected() || window.__sfBtManualDisconnect) return;
+
+        let lastType = '';
+        let lastId = '';
+        let lastName = '';
+        try {
+            lastType = localStorage.getItem('sf_bt_last_type') || '';
+            lastId = localStorage.getItem('sf_bt_last_id') || '';
+            lastName = localStorage.getItem('sf_bt_last_name') || '';
+        } catch (e) {}
+
+        // 1. Coba auto-reconnect Web Serial (Windows COM / USB — selalu jalan otomatis tanpa popup!)
+        if (navigator.serial && typeof navigator.serial.getPorts === 'function' && (lastType === 'serial' || !lastType)) {
+            try {
+                const ports = await navigator.serial.getPorts();
+                if (ports && ports.length > 0) {
+                    await sfAttachSerialPort(ports[0], true);
+                    if (sfIsBtConnected()) return;
+                }
+            } catch (e) {}
+        }
+
+        // 2. Coba auto-reconnect Web Bluetooth via getDevices() (Chrome dengan persistent permission)
+        if (navigator.bluetooth && typeof navigator.bluetooth.getDevices === 'function') {
+            try {
+                const devices = await navigator.bluetooth.getDevices();
+                if (devices && devices.length > 0) {
+                    const target = devices.find((d) => (lastId && d.id === lastId) || (lastName && d.name === lastName)) || devices[0];
+                    if (target) {
+                        try {
+                            await sfAttachBleDevice(target, true);
+                        } catch (connectErr) {
+                            // Jika perangkat belum di-scan ulang oleh OS, aktifkan watchAdvertisements singkat
+                            if (typeof target.watchAdvertisements === 'function') {
+                                try {
+                                    const ac = new AbortController();
+                                    const onAdv = async () => {
+                                        ac.abort();
+                                        target.removeEventListener('advertisementreceived', onAdv);
+                                        await sfAttachBleDevice(target, true).catch(() => {});
+                                    };
+                                    target.addEventListener('advertisementreceived', onAdv);
+                                    await target.watchAdvertisements({ signal: ac.signal });
+                                    setTimeout(() => {
+                                        ac.abort();
+                                        target.removeEventListener('advertisementreceived', onAdv);
+                                    }, 6000);
+                                } catch (e2) {}
+                            }
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+    }
+
     async function sfDisconnectPrinter() {
+        window.__sfBtManualDisconnect = true;
+        try {
+            localStorage.removeItem('sf_bt_last_type');
+            localStorage.removeItem('sf_bt_last_id');
+            localStorage.removeItem('sf_bt_last_name');
+        } catch (e) {}
         try {
             if (window.__sfBtDevice && window.__sfBtDevice.gatt && window.__sfBtDevice.gatt.connected) {
                 window.__sfBtDevice.gatt.disconnect();
@@ -1336,6 +1452,7 @@
 
     document.addEventListener('livewire:initialized', () => {
         sfUpdateBtUi();
+        sfAutoReconnectPrinter();
         // Bersihkan foto lama jika halaman dibuka ulang pada form registrasi baru
         if (document.getElementById('sf-reg-photo-box')) {
             sfSetStoredPhoto('');

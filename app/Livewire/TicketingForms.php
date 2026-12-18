@@ -99,6 +99,36 @@ class TicketingForms extends Component implements HasForms
         }
     }
 
+    public function resetForNextCustomer(): void
+    {
+        $keepEventId = $this->event_id;
+        $this->isSuccess = false;
+        $this->isSubmitting = false;
+        $this->customer_id = null;
+        $this->queue_number = null;
+        $this->album_id = null;
+        $this->drive_link = null;
+        $this->registered_at = null;
+        $this->nama = null;
+        $this->email = null;
+        $this->telpon = null;
+        $this->jumlah = null;
+        $this->cetak = null;
+        $this->transaction_type = null;
+
+        $this->resetValidation();
+        $this->form->fill([
+            'event_id' => $keepEventId,
+            'nama' => '',
+            'email' => '',
+            'telpon' => '',
+            'jumlah' => '',
+            'cetak' => '',
+            'transaction_type' => '',
+        ]);
+        $this->syncEventReceiptSettings($keepEventId);
+    }
+
     public function form(Form $form): Form
     {
         return $form->schema([
