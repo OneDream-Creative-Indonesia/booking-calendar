@@ -375,37 +375,17 @@
 
                         <hr class="sf-receipt-divider">
 
-                        <!-- DETAIL TRANSAKSI -->
-                        <div class="sf-receipt-row">
-                            <span>Nama</span>
-                            <strong style="text-align: right;">{{ $this->nama }}</strong>
-                        </div>
-                        <div class="sf-receipt-row">
-                            <span>Orang / Cetak</span>
-                            <strong>{{ (int) $this->jumlah }} Org / {{ (int) $this->cetak }} Strip</strong>
-                        </div>
-                        <div class="sf-receipt-row">
-                            <span>Pembayaran</span>
-                            <strong>{{ strtoupper((string) ($this->transaction_type ?? '-')) }}</strong>
-                        </div>
-
-                        <hr class="sf-receipt-divider">
-
-                        <!-- QR CODE & BARCODE LINK HASIL FOTO -->
-                        <div style="font-size: 10px; font-weight: 800; margin-bottom: 4px;">SCAN QR UNTUK HASIL FOTO</div>
+                        <!-- QR CODE SOFT FILE -->
+                        <div style="font-size: 11px; font-weight: 800; margin-bottom: 4px;">Scan QR untuk Soft File</div>
                         <div style="display: flex; justify-content: center; margin: 4px 0;">
                             <img
                                 id="sf-receipt-qr-img"
                                 src="{{ $qrImageUrl }}"
                                 alt="QR Code {{ $barcodeValue }}"
-                                style="width: 145px; height: 145px; object-fit: contain; display: block;"
+                                style="width: 155px; height: 155px; object-fit: contain; display: block;"
                             >
                         </div>
-
-                        <!-- 1D BARCODE (CODE-39 SVG) -->
-                        <div id="sf-receipt-barcode-svg" style="margin: 6px auto 2px auto; display: flex; justify-content: center;"></div>
-                        <div style="font-size: 12px; font-weight: 900; letter-spacing: 2px;">{{ $barcodeValue }}</div>
-                        <div style="font-size: 9px; word-break: break-all; margin-top: 2px;">{{ $galleryUrl }}</div>
+                        <div style="font-size: 11px; font-weight: 900; letter-spacing: 2px; margin-top: 2px;">{{ $barcodeValue }}</div>
 
                         <hr class="sf-receipt-divider">
                         <div style="font-size: 10px; font-weight: 700;">Terima kasih sudah foto bareng!</div>
