@@ -1,4 +1,109 @@
 <div class="flex flex-col items-center p-4 text-gray-900 dark:bg-gray-900 dark:text-white">
+    <!-- IKON PENGATURAN PRINTER BLUETOOTH (POJOK KANAN ATAS, BISA DINONAKTIFKAN) -->
+    <div wire:ignore class="sf-no-print">
+        <button
+            type="button"
+            id="sf-bt-gear-btn"
+            onclick="sfOpenBtModal()"
+            title="Pengaturan Printer Bluetooth (58mm RPP02N)"
+            style="position:fixed;top:12px;right:12px;z-index:60;width:38px;height:38px;border-radius:999px;background:rgba(17,24,39,0.82);color:#ffffff;border:1px solid rgba(255,255,255,0.22);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.22);cursor:pointer;backdrop-filter:blur(6px);"
+        >
+            <svg style="width:19px;height:19px;" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+            </svg>
+            <span id="sf-bt-dot" style="position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:999px;background:#9ca3af;border:1.5px solid #111827;"></span>
+        </button>
+
+        <!-- MODAL PENGATURAN PRINTER BLUETOOTH -->
+        <div
+            id="sf-bt-modal"
+            onclick="if(event.target === this) sfCloseBtModal()"
+            style="display:none;position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;padding:16px;"
+        >
+            <div style="background:#ffffff;color:#111827;width:100%;max-width:360px;border-radius:16px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,0.28);text-align:left;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                    <div>
+                        <div style="font-size:15px;font-weight:800;">Printer Bluetooth (58mm)</div>
+                        <div style="font-size:11px;color:#6b7280;">Direct Print ESC/POS • RPP02N</div>
+                    </div>
+                    <button type="button" onclick="sfCloseBtModal()" style="border:0;background:#f3f4f6;color:#374151;width:28px;height:28px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
+                </div>
+
+                <!-- Toggle Aktifkan / Nonaktifkan Bluetooth Direct Print -->
+                <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#f9fafb;border:1px solid #e5e7eb;margin-bottom:10px;cursor:pointer;">
+                    <div>
+                        <div style="font-size:12px;font-weight:700;">Aktifkan Direct Bluetooth</div>
+                        <div style="font-size:10px;color:#6b7280;">Nonaktifkan jika ingin pakai print biasa</div>
+                    </div>
+                    <input type="checkbox" id="sf-bt-enable-toggle" onchange="sfToggleBtEnabled(this.checked)" style="width:18px;height:18px;accent-color:#1759CA;cursor:pointer;">
+                </label>
+
+                <div id="sf-bt-controls-wrap">
+                    <!-- Status Koneksi -->
+                    <div style="padding:10px 12px;border-radius:10px;border:1px solid #e5e7eb;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                        <div>
+                            <div style="font-size:10px;color:#6b7280;text-transform:uppercase;font-weight:700;">Status Printer</div>
+                            <div id="sf-bt-status-text" style="font-size:12px;font-weight:800;color:#6b7280;">Belum Terhubung</div>
+                        </div>
+                        <span id="sf-bt-status-pill" style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:#f3f4f6;color:#6b7280;">Offline</span>
+                    </div>
+
+                    <!-- Tombol Connect / Disconnect / Test -->
+                    <div style="display:flex;gap:8px;margin-bottom:10px;">
+                        <button
+                            type="button"
+                            id="sf-bt-connect-btn"
+                            onclick="sfConnectBluetooth()"
+                            style="flex:1;background:#1759CA;color:#ffffff;border:0;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+                        >
+                            Hubungkan Printer
+                        </button>
+                        <button
+                            type="button"
+                            id="sf-bt-disconnect-btn"
+                            onclick="sfDisconnectBluetooth()"
+                            style="display:none;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+                        >
+                            Putuskan
+                        </button>
+                        <button
+                            type="button"
+                            id="sf-bt-test-btn"
+                            onclick="sfTestBluetoothPrint()"
+                            style="background:#f3f4f6;color:#111827;border:1px solid #d1d5db;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+                        >
+                            Test Print
+                        </button>
+                    </div>
+
+                    <!-- Toggle Auto Print -->
+                    <label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;margin-bottom:8px;cursor:pointer;">
+                        <div>
+                            <div style="font-size:12px;font-weight:700;">Auto-Print Setelah Daftar</div>
+                            <div style="font-size:10px;color:#6b7280;">Otomatis cetak struk saat submit berhasil</div>
+                        </div>
+                        <input type="checkbox" id="sf-bt-autoprint-toggle" onchange="sfToggleBtAutoPrint(this.checked)" style="width:16px;height:16px;accent-color:#1759CA;cursor:pointer;">
+                    </label>
+
+                    <!-- Mode QR -->
+                    <label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;margin-bottom:8px;cursor:pointer;">
+                        <div>
+                            <div style="font-size:12px;font-weight:700;">QR Mode Gambar (Fallback)</div>
+                            <div style="font-size:10px;color:#6b7280;">Aktifkan hanya jika QR bawaan tidak muncul</div>
+                        </div>
+                        <input type="checkbox" id="sf-bt-qrraster-toggle" onchange="sfToggleBtQrRaster(this.checked)" style="width:16px;height:16px;accent-color:#1759CA;cursor:pointer;">
+                    </label>
+                </div>
+
+                <div id="sf-bt-modal-msg" style="display:none;font-size:11px;font-weight:600;padding:8px 10px;border-radius:8px;margin-top:6px;"></div>
+                <div style="font-size:10px;color:#6b7280;margin-top:8px;line-height:1.45;">
+                    Gunakan <strong>Chrome Android</strong>, nyalakan Bluetooth &amp; Lokasi, lalu pilih <strong>RPP02N</strong>.
+                </div>
+            </div>
+        </div>
+    </div>
+
     <style>
         /* Thermal Receipt Print Styling (58mm / 80mm compatible) */
         #sf-receipt-print-area {
@@ -287,14 +392,16 @@
                     <div style="width: 100%; max-width: 350px; margin-top: 1rem; display: flex; flex-direction: column; gap: 8px;">
                         <button
                             type="button"
+                            id="sf-btn-print-receipt"
                             onclick="sfPrintReceipt()"
                             style="background-color: #111827; color: #ffffff; border: 0; font-weight: 800; font-size: 0.95rem; padding: 0.85rem 1.25rem; border-radius: 12px; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(17, 24, 39, 0.2); cursor: pointer;"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" style="width: 19px; height: 19px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" />
                             </svg>
-                            <span>Print Receipt (Struk & Barcode)</span>
+                            <span id="sf-btn-print-label">Print Receipt</span>
                         </button>
+                        <div id="sf-bt-print-feedback" style="display:none;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;"></div>
 
                         <button
                             type="button"
@@ -349,7 +456,15 @@
             @if($this->isReceiptActive)
                 <!-- AREA THERMAL RECEIPT (TAMPIL SAAT PRINT & SAAT PREVIEW DIBUKA) -->
                 <div id="sf-receipt-wrapper" class="w-full flex justify-center mt-2">
-                    <div id="sf-receipt-print-area" data-barcode="{{ $barcodeValue }}" data-photo-enabled="{{ $this->isReceiptPhotoActive ? '1' : '0' }}">
+                    <div
+                        id="sf-receipt-print-area"
+                        data-barcode="{{ $barcodeValue }}"
+                        data-event="{{ $this->event_name }}"
+                        data-date="{{ $this->registered_at ?: now()->format('d/m/Y H:i') }}"
+                        data-queue="{{ $this->queue_number }}"
+                        data-gallery="{{ $galleryUrl }}"
+                        data-photo-enabled="{{ $this->isReceiptPhotoActive ? '1' : '0' }}"
+                    >
                         <div style="font-size: 15px; font-weight: 900; letter-spacing: 1px;">SNAP FUN STUDIO</div>
                         <div style="font-size: 11px; font-weight: 700; margin-top: 2px;">{{ $this->event_name }}</div>
                         <div style="font-size: 10px; margin-top: 2px;">{{ $this->registered_at ?: now()->format('d/m/Y H:i') }}</div>
@@ -636,18 +751,448 @@
         wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function sfInitReceiptView() {
+    // =========================================================================
+    // WEB BLUETOOTH DIRECT ESC/POS PRINTER (58MM RPP02N - ANDROID CHROME)
+    // =========================================================================
+    window.__sfBtDevice = window.__sfBtDevice || null;
+    window.__sfBtChar = window.__sfBtChar || null;
+    window.__sfBtPrinting = false;
+    window.__sfAutoPrintedQueue = null;
+
+    const SF_BT_SERVICES = [
+        '000018f0-0000-1000-8000-00805f9b34fb', // RPP02N / Rongta utama
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2', // Rongta / Star / Xprinter
+        '0000ffe0-0000-1000-8000-00805f9b34fb', // Generic BLE Thermal
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455', // ISSC / Microchip
+        '0000ff00-0000-1000-8000-00805f9b34fb', // Generic Thermal
+        '0000ae30-0000-1000-8000-00805f9b34fb', // RPP02N V2
+    ];
+
+    function sfIsBtEnabled() {
+        try {
+            const v = localStorage.getItem('sf_bt_enabled');
+            return v === null ? true : v === '1';
+        } catch (e) {
+            return true;
+        }
+    }
+
+    function sfIsBtAutoPrint() {
+        try { return localStorage.getItem('sf_bt_autoprint') === '1'; } catch (e) { return false; }
+    }
+
+    function sfIsBtQrRaster() {
+        try { return localStorage.getItem('sf_bt_qrraster') === '1'; } catch (e) { return false; }
+    }
+
+    function sfIsBtConnected() {
+        return Boolean(window.__sfBtDevice && window.__sfBtDevice.gatt && window.__sfBtDevice.gatt.connected && window.__sfBtChar);
+    }
+
+    function sfOpenBtModal() {
+        const modal = document.getElementById('sf-bt-modal');
+        if (modal) modal.style.display = 'flex';
+        sfUpdateBtUi();
+    }
+
+    function sfCloseBtModal() {
+        const modal = document.getElementById('sf-bt-modal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function sfShowBtModalMsg(msg, isError) {
+        const el = document.getElementById('sf-bt-modal-msg');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = 'block';
+        el.style.background = isError ? '#fef2f2' : '#f0fdf4';
+        el.style.color = isError ? '#b91c1c' : '#15803d';
+        el.style.border = isError ? '1px solid #fecaca' : '1px solid #bbf7d0';
+    }
+
+    function sfShowPrintFeedback(msg, isError) {
+        const el = document.getElementById('sf-bt-print-feedback');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = 'block';
+        el.style.background = isError ? '#fef2f2' : '#f0fdf4';
+        el.style.color = isError ? '#b91c1c' : '#15803d';
+    }
+
+    function sfToggleBtEnabled(checked) {
+        try { localStorage.setItem('sf_bt_enabled', checked ? '1' : '0'); } catch (e) {}
+        if (!checked && sfIsBtConnected()) {
+            sfDisconnectBluetooth();
+        }
+        sfUpdateBtUi();
+    }
+
+    function sfToggleBtAutoPrint(checked) {
+        try { localStorage.setItem('sf_bt_autoprint', checked ? '1' : '0'); } catch (e) {}
+    }
+
+    function sfToggleBtQrRaster(checked) {
+        try { localStorage.setItem('sf_bt_qrraster', checked ? '1' : '0'); } catch (e) {}
+    }
+
+    function sfUpdateBtUi() {
+        const enabled = sfIsBtEnabled();
+        const connected = sfIsBtConnected();
+
+        const enableToggle = document.getElementById('sf-bt-enable-toggle');
+        const autoToggle = document.getElementById('sf-bt-autoprint-toggle');
+        const qrToggle = document.getElementById('sf-bt-qrraster-toggle');
+        const controlsWrap = document.getElementById('sf-bt-controls-wrap');
+        const dot = document.getElementById('sf-bt-dot');
+        const statusText = document.getElementById('sf-bt-status-text');
+        const statusPill = document.getElementById('sf-bt-status-pill');
+        const connectBtn = document.getElementById('sf-bt-connect-btn');
+        const disconnectBtn = document.getElementById('sf-bt-disconnect-btn');
+        const printLabel = document.getElementById('sf-btn-print-label');
+
+        if (enableToggle) enableToggle.checked = enabled;
+        if (autoToggle) autoToggle.checked = sfIsBtAutoPrint();
+        if (qrToggle) qrToggle.checked = sfIsBtQrRaster();
+        if (controlsWrap) controlsWrap.style.display = enabled ? 'block' : 'none';
+
+        if (dot) {
+            dot.style.background = !enabled ? '#6b7280' : (connected ? '#22c55e' : '#f59e0b');
+        }
+        if (statusText && statusPill) {
+            if (connected) {
+                statusText.textContent = window.__sfBtDevice.name || 'Printer Bluetooth';
+                statusText.style.color = '#15803d';
+                statusPill.textContent = 'Terhubung';
+                statusPill.style.background = '#dcfce7';
+                statusPill.style.color = '#15803d';
+            } else {
+                statusText.textContent = 'Belum Terhubung';
+                statusText.style.color = '#6b7280';
+                statusPill.textContent = 'Offline';
+                statusPill.style.background = '#f3f4f6';
+                statusPill.style.color = '#6b7280';
+            }
+        }
+        if (connectBtn) connectBtn.style.display = connected ? 'none' : 'inline-block';
+        if (disconnectBtn) disconnectBtn.style.display = connected ? 'inline-block' : 'none';
+        if (printLabel) {
+            if (enabled && connected) {
+                printLabel.textContent = 'Print Bluetooth (' + (window.__sfBtDevice.name || '58mm') + ')';
+            } else if (enabled) {
+                printLabel.textContent = 'Print Receipt (Bluetooth 58mm)';
+            } else {
+                printLabel.textContent = 'Print Receipt';
+            }
+        }
+    }
+
+    async function sfConnectBluetooth() {
+        if (!navigator.bluetooth) {
+            sfShowBtModalMsg('Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android.', true);
+            return false;
+        }
+        try {
+            sfShowBtModalMsg('Mencari printer Bluetooth...', false);
+            const device = await navigator.bluetooth.requestDevice({
+                acceptAllDevices: true,
+                optionalServices: SF_BT_SERVICES,
+            });
+            device.addEventListener('gattserverdisconnected', () => {
+                window.__sfBtChar = null;
+                sfUpdateBtUi();
+            });
+            const server = await device.gatt.connect();
+            const services = await server.getPrimaryServices();
+            let writeChar = null;
+
+            for (const svc of services) {
+                try {
+                    const chars = await svc.getCharacteristics();
+                    for (const ch of chars) {
+                        if (ch.properties.writeWithoutResponse || ch.properties.write) {
+                            writeChar = ch;
+                            break;
+                        }
+                    }
+                    if (writeChar) break;
+                } catch (e) {}
+            }
+
+            if (!writeChar) {
+                sfShowBtModalMsg('Karakteristik tulis printer tidak ditemukan. Pastikan printer RPP02N mendukung BLE.', true);
+                return false;
+            }
+
+            window.__sfBtDevice = device;
+            window.__sfBtChar = writeChar;
+            sfUpdateBtUi();
+            sfShowBtModalMsg('Berhasil terhubung ke ' + (device.name || 'Printer Bluetooth') + '!', false);
+            return true;
+        } catch (err) {
+            if (err && err.name === 'NotFoundError') {
+                sfShowBtModalMsg('Pemilihan printer dibatalkan.', true);
+            } else {
+                sfShowBtModalMsg('Gagal menghubungkan: ' + (err?.message || err), true);
+            }
+            return false;
+        }
+    }
+
+    function sfDisconnectBluetooth() {
+        try {
+            if (window.__sfBtDevice && window.__sfBtDevice.gatt && window.__sfBtDevice.gatt.connected) {
+                window.__sfBtDevice.gatt.disconnect();
+            }
+        } catch (e) {}
+        window.__sfBtChar = null;
+        sfUpdateBtUi();
+        sfShowBtModalMsg('Koneksi printer diputuskan.', false);
+    }
+
+    async function sfBtWriteBytes(bytes, chunkSize = 64, delayMs = 18) {
+        if (!sfIsBtConnected()) throw new Error('Printer belum terhubung.');
+        const ch = window.__sfBtChar;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+            const slice = bytes.slice(i, i + chunkSize);
+            if (ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function') {
+                await ch.writeValueWithoutResponse(slice);
+            } else {
+                await ch.writeValue(slice);
+            }
+            if (delayMs > 0) {
+                await new Promise((r) => setTimeout(r, delayMs));
+            }
+        }
+    }
+
+    function sfEncodeAscii(str) {
+        const clean = String(str || '').replace(/[^\x20-\x7E\n]/g, ' ');
+        const arr = [];
+        for (let i = 0; i < clean.length; i++) arr.push(clean.charCodeAt(i));
+        return arr;
+    }
+
+    function sfEscPosQrBytes(dataStr) {
+        const data = sfEncodeAscii(dataStr);
+        const storeLen = data.length + 3;
+        const pL = storeLen & 0xff;
+        const pH = (storeLen >> 8) & 0xff;
+        return [
+            0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00, // Model 2
+            0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06,       // Module size 6 (58mm ideal)
+            0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31,       // Error correction M
+            0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30, ...data,  // Store data
+            0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30,       // Print QR
+        ];
+    }
+
+    // Convert image (photo or QR) to 58mm ESC/POS raster bitmap (GS v 0) with Floyd-Steinberg dithering
+    function sfImageUrlToEscPosRaster(imgUrl, maxWidth = 384, useDither = true) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                try {
+                    const targetW = Math.min(maxWidth, img.width);
+                    const width = Math.floor(targetW / 8) * 8 || 8;
+                    const height = Math.max(8, Math.round(img.height * (width / img.width)));
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const imgData = ctx.getImageData(0, 0, width, height).data;
+                    const gray = new Float32Array(width * height);
+                    for (let i = 0; i < width * height; i++) {
+                        gray[i] = 0.299 * imgData[i * 4] + 0.587 * imgData[i * 4 + 1] + 0.114 * imgData[i * 4 + 2];
+                    }
+
+                    if (useDither) {
+                        for (let y = 0; y < height; y++) {
+                            for (let x = 0; x < width; x++) {
+                                const idx = y * width + x;
+                                const oldVal = gray[idx];
+                                const newVal = oldVal < 128 ? 0 : 255;
+                                gray[idx] = newVal;
+                                const err = oldVal - newVal;
+                                if (x + 1 < width) gray[idx + 1] += err * 7 / 16;
+                                if (y + 1 < height) {
+                                    if (x > 0) gray[(y + 1) * width + (x - 1)] += err * 3 / 16;
+                                    gray[(y + 1) * width + x] += err * 5 / 16;
+                                    if (x + 1 < width) gray[(y + 1) * width + (x + 1)] += err * 1 / 16;
+                                }
+                            }
+                        }
+                    }
+
+                    const bytesPerRow = width / 8;
+                    const out = [
+                        0x1D, 0x76, 0x30, 0x00,
+                        bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
+                        height & 0xff, (height >> 8) & 0xff,
+                    ];
+
+                    for (let y = 0; y < height; y++) {
+                        for (let bx = 0; bx < bytesPerRow; bx++) {
+                            let byte = 0;
+                            for (let bit = 0; bit < 8; bit++) {
+                                const px = gray[y * width + (bx * 8 + bit)];
+                                if (px < 128) byte |= (0x80 >> bit);
+                            }
+                            out.push(byte);
+                        }
+                    }
+                    resolve(out);
+                } catch (e) {
+                    resolve([]);
+                }
+            };
+            img.onerror = () => resolve([]);
+            img.src = imgUrl;
+        });
+    }
+
+    async function sfTestBluetoothPrint() {
+        if (!sfIsBtConnected()) {
+            const ok = await sfConnectBluetooth();
+            if (!ok) return;
+        }
+        try {
+            sfShowBtModalMsg('Mengirim test print ke 58mm...', false);
+            const buf = [
+                0x1B, 0x40,             // Init
+                0x1B, 0x61, 0x01,       // Center
+                0x1B, 0x45, 0x01,       // Bold ON
+                0x1D, 0x21, 0x11,       // Double size
+                ...sfEncodeAscii('SNAP FUN STUDIO\n'),
+                0x1D, 0x21, 0x00,       // Normal
+                0x1B, 0x45, 0x00,       // Bold OFF
+                ...sfEncodeAscii('--------------------------------\n'),
+                ...sfEncodeAscii('TEST PRINT BLUETOOTH 58MM OK!\n'),
+                ...sfEncodeAscii('RPP02N Siap Digunakan\n'),
+                ...sfEncodeAscii('--------------------------------\n\n\n\n'),
+            ];
+            await sfBtWriteBytes(new Uint8Array(buf), 64, 15);
+            sfShowBtModalMsg('Test print berhasil dikirim!', false);
+        } catch (err) {
+            sfShowBtModalMsg('Gagal test print: ' + (err?.message || err), true);
+        }
+    }
+
+    async function sfPrintViaBluetooth() {
+        if (window.__sfBtPrinting) return;
         const area = document.getElementById('sf-receipt-print-area');
         if (!area) return;
-        const code = area.getAttribute('data-barcode') || 'SNAPFUN';
-        sfRenderCode39Barcode('sf-receipt-barcode-svg', code);
+
+        if (!sfIsBtConnected()) {
+            const ok = await sfConnectBluetooth();
+            if (!ok) {
+                sfShowPrintFeedback('Printer belum terhubung. Klik ikon pengaturan (pojok kanan atas) untuk hubungkan RPP02N.', true);
+                return;
+            }
+        }
+
+        window.__sfBtPrinting = true;
+        sfShowPrintFeedback('Sedang mencetak ke ' + (window.__sfBtDevice?.name || 'RPP02N') + '...', false);
+
+        try {
+            const eventName = area.getAttribute('data-event') || 'Snap Fun Photobooth';
+            const regDate = area.getAttribute('data-date') || '';
+            const queueNo = area.getAttribute('data-queue') || '';
+            const albumCode = area.getAttribute('data-barcode') || '';
+            const galleryUrl = area.getAttribute('data-gallery') || '';
+            const photoEnabled = area.getAttribute('data-photo-enabled') === '1';
+            const photoData = photoEnabled ? sfGetStoredPhoto() : '';
+
+            const bytes = [];
+            bytes.push(0x1B, 0x40);       // ESC @ init
+            bytes.push(0x1B, 0x61, 0x01); // Center align
+
+            // Header
+            bytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01); // Bold + double height
+            bytes.push(...sfEncodeAscii('SNAP FUN STUDIO\n'));
+            bytes.push(0x1D, 0x21, 0x00); // Normal size
+            bytes.push(...sfEncodeAscii(eventName + '\n'));
+            bytes.push(0x1B, 0x45, 0x00); // Bold off
+            if (regDate) bytes.push(...sfEncodeAscii(regDate + '\n'));
+            bytes.push(...sfEncodeAscii('--------------------------------\n'));
+
+            // Foto Receipt Photobooth (Floyd-Steinberg dithering 384px)
+            if (photoData) {
+                const photoRaster = await sfImageUrlToEscPosRaster(photoData, 368, true);
+                if (photoRaster.length) {
+                    bytes.push(...photoRaster);
+                    bytes.push(...sfEncodeAscii('\nSNAP FUN PHOTOBOOTH\n'));
+                    bytes.push(...sfEncodeAscii('--------------------------------\n'));
+                }
+            }
+
+            // Nomor Antrean
+            bytes.push(...sfEncodeAscii('NOMOR ANTREAN\n'));
+            bytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x22); // Extra bold large
+            bytes.push(...sfEncodeAscii(queueNo + '\n'));
+            bytes.push(0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00);
+            bytes.push(...sfEncodeAscii('--------------------------------\n'));
+
+            // QR Code untuk Soft File
+            bytes.push(0x1B, 0x45, 0x01);
+            bytes.push(...sfEncodeAscii('Scan QR untuk Soft File\n\n'));
+            bytes.push(0x1B, 0x45, 0x00);
+
+            if (sfIsBtQrRaster()) {
+                const qrImgEl = document.getElementById('sf-receipt-qr-img');
+                const qrRaster = qrImgEl ? await sfImageUrlToEscPosRaster(qrImgEl.src, 224, false) : [];
+                if (qrRaster.length) {
+                    bytes.push(...qrRaster);
+                    bytes.push(...sfEncodeAscii('\n'));
+                } else {
+                    bytes.push(...sfEscPosQrBytes(galleryUrl));
+                }
+            } else {
+                bytes.push(...sfEscPosQrBytes(galleryUrl));
+            }
+
+            bytes.push(0x1B, 0x45, 0x01);
+            bytes.push(...sfEncodeAscii('\n' + albumCode + '\n'));
+            bytes.push(0x1B, 0x45, 0x00);
+            bytes.push(...sfEncodeAscii('--------------------------------\n'));
+            bytes.push(...sfEncodeAscii('Terima kasih sudah foto bareng!\n'));
+            bytes.push(...sfEncodeAscii('@snapfunstudio\n\n\n\n'));
+
+            await sfBtWriteBytes(new Uint8Array(bytes), 64, 20);
+            sfShowPrintFeedback('Struk berhasil dicetak ke ' + (window.__sfBtDevice?.name || 'RPP02N') + '!', false);
+        } catch (err) {
+            sfShowPrintFeedback('Gagal mencetak Bluetooth: ' + (err?.message || err), true);
+        } finally {
+            window.__sfBtPrinting = false;
+        }
+    }
+
+    function sfInitReceiptView() {
+        const area = document.getElementById('sf-receipt-print-area');
+        sfUpdateBtUi();
+        if (!area) return;
         if (area.getAttribute('data-photo-enabled') === '1') {
             sfSyncPhotoPreviews();
+        }
+        // Auto-print ke Bluetooth RPP02N jika diaktifkan & printer sudah terhubung
+        const q = area.getAttribute('data-queue') || '';
+        if (q && sfIsBtEnabled() && sfIsBtAutoPrint() && sfIsBtConnected() && window.__sfAutoPrintedQueue !== q) {
+            window.__sfAutoPrintedQueue = q;
+            setTimeout(() => sfPrintViaBluetooth(), 350);
         }
     }
 
     function sfPrintReceipt() {
         sfInitReceiptView();
+        if (sfIsBtEnabled() && navigator.bluetooth) {
+            sfPrintViaBluetooth();
+            return;
+        }
         const qrImg = document.getElementById('sf-receipt-qr-img');
         if (qrImg && !qrImg.complete) {
             qrImg.onload = () => window.print();
@@ -681,6 +1226,7 @@
     });
 
     document.addEventListener('livewire:initialized', () => {
+        sfUpdateBtUi();
         // Bersihkan foto lama jika halaman dibuka ulang pada form registrasi baru
         if (document.getElementById('sf-reg-photo-box')) {
             sfSetStoredPhoto('');
