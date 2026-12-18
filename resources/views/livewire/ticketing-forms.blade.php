@@ -481,13 +481,21 @@
                     <div
                         id="sf-receipt-print-area"
                         data-barcode="{{ $barcodeValue }}"
+                        data-logo="{{ asset('img/logo/snapfun-booth-receipt.png') }}"
                         data-event="{{ $this->event_name }}"
                         data-date="{{ $this->registered_at ?: now()->format('d/m/Y H:i') }}"
                         data-queue="{{ $this->queue_number }}"
                         data-gallery="{{ $galleryUrl }}"
                         data-photo-enabled="{{ $this->isReceiptPhotoActive ? '1' : '0' }}"
                     >
-                        <div style="font-size: 15px; font-weight: 900; letter-spacing: 1px;">SNAP FUN STUDIO</div>
+                        <div style="display: flex; justify-content: center; margin-bottom: 4px;">
+                            <img
+                                id="sf-receipt-logo-img"
+                                src="{{ asset('img/logo/snapfun-booth-receipt.png') }}"
+                                alt="SnapFun Booth"
+                                style="width: 165px; max-width: 85%; height: auto; display: block; object-fit: contain;"
+                            >
+                        </div>
                         <div style="font-size: 11px; font-weight: 700; margin-top: 2px;">{{ $this->event_name }}</div>
                         <div style="font-size: 10px; margin-top: 2px;">{{ $this->registered_at ?: now()->format('d/m/Y H:i') }}</div>
 
@@ -1277,6 +1285,8 @@
         });
     }
 
+    const SF_RECEIPT_LOGO_URL = @json(asset('img/logo/snapfun-booth-receipt.png'));
+
     async function sfTestBluetoothPrint() {
         if (!sfIsBtConnected()) {
             const ok = navigator.bluetooth
@@ -1286,19 +1296,22 @@
         }
         try {
             sfShowBtModalMsg('Mengirim test print ke 58mm...', false);
+            const logoRaster = await sfImageUrlToEscPosRaster(SF_RECEIPT_LOGO_URL, 288, false);
             const buf = [
                 0x1B, 0x40,             // Init
                 0x1B, 0x61, 0x01,       // Center
-                0x1B, 0x45, 0x01,       // Bold ON
-                0x1D, 0x21, 0x11,       // Double size
-                ...sfEncodeAscii('SNAP FUN STUDIO\n'),
-                0x1D, 0x21, 0x00,       // Normal
-                0x1B, 0x45, 0x00,       // Bold OFF
+            ];
+            if (logoRaster.length) {
+                buf.push(...logoRaster, ...sfEncodeAscii('\n'));
+            } else {
+                buf.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x11, ...sfEncodeAscii('SNAPFUN BOOTH\n'), 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00);
+            }
+            buf.push(
                 ...sfEncodeAscii('--------------------------------\n'),
                 ...sfEncodeAscii('TEST PRINT 58MM BERHASIL!\n'),
                 ...sfEncodeAscii('RPP02N Siap Digunakan\n'),
                 ...sfEncodeAscii('--------------------------------\n\n\n\n'),
-            ];
+            );
             await sfBtWriteBytes(new Uint8Array(buf), 64, 15);
             sfShowBtModalMsg('Test print berhasil dikirim!', false);
         } catch (err) {
@@ -1325,6 +1338,7 @@
         sfShowPrintFeedback('Sedang mencetak ke ' + sfGetPrinterName() + '...', false);
 
         try {
+            const logoUrl = area.getAttribute('data-logo') || SF_RECEIPT_LOGO_URL;
             const eventName = area.getAttribute('data-event') || 'Snap Fun Photobooth';
             const regDate = area.getAttribute('data-date') || '';
             const queueNo = area.getAttribute('data-queue') || '';
@@ -1337,10 +1351,17 @@
             bytes.push(0x1B, 0x40);       // ESC @ init
             bytes.push(0x1B, 0x61, 0x01); // Center align
 
-            // Header
-            bytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01); // Bold + double height
-            bytes.push(...sfEncodeAscii('SNAP FUN STUDIO\n'));
-            bytes.push(0x1D, 0x21, 0x00); // Normal size
+            // Header Logo SnapFun Booth
+            const logoRaster = await sfImageUrlToEscPosRaster(logoUrl, 288, false);
+            if (logoRaster.length) {
+                bytes.push(...logoRaster);
+                bytes.push(...sfEncodeAscii('\n'));
+            } else {
+                bytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01);
+                bytes.push(...sfEncodeAscii('SNAPFUN BOOTH\n'));
+                bytes.push(0x1D, 0x21, 0x00);
+            }
+            bytes.push(0x1B, 0x45, 0x01);
             bytes.push(...sfEncodeAscii(eventName + '\n'));
             bytes.push(0x1B, 0x45, 0x00); // Bold off
             if (regDate) bytes.push(...sfEncodeAscii(regDate + '\n'));
