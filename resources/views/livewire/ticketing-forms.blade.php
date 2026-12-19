@@ -426,7 +426,7 @@
 
                         <button
                             type="button"
-                            onclick="sfSetStoredPhoto(''); window.__sfAutoPrintedQueue = null;"
+                            onclick="window.__sfResettingForm = true; sfSetStoredPhoto('');"
                             wire:click="resetForNextCustomer"
                             style="background-color: #ffffff; color: #1759CA; border: 1.5px solid #1759CA; font-weight: 800; font-size: 0.85rem; padding: 0.7rem 1rem; border-radius: 10px; cursor: pointer;"
                         >
@@ -789,7 +789,8 @@
     window.__sfSerialPort = window.__sfSerialPort || null;
     window.__sfBtPrinting = false;
     window.__sfBtManualDisconnect = false;
-    window.__sfAutoPrintedQueue = null;
+    window.__sfResettingForm = false;
+    window.__sfAutoPrintedKeys = window.__sfAutoPrintedKeys || new Set();
 
     const SF_BT_SERVICES = [
         '000018f0-0000-1000-8000-00805f9b34fb', // RPP02N / Rongta utama
@@ -1421,15 +1422,28 @@
     function sfInitReceiptView() {
         const area = document.getElementById('sf-receipt-print-area');
         sfUpdateBtUi();
-        if (!area) return;
+        if (!area) {
+            // Sudah kembali ke halaman form registrasi, matikan flag reset
+            window.__sfResettingForm = false;
+            return;
+        }
+        if (window.__sfResettingForm) {
+            return;
+        }
         if (area.getAttribute('data-photo-enabled') === '1') {
             sfSyncPhotoPreviews();
         }
-        // Auto-print ke Printer 58mm jika diaktifkan & printer sudah terhubung
+        // Auto-print ke Printer 58mm hanya SEKALI per registrasi unik (queue + barcode)
         const q = area.getAttribute('data-queue') || '';
-        if (q && sfIsBtEnabled() && sfIsBtAutoPrint() && sfIsBtConnected() && window.__sfAutoPrintedQueue !== q) {
-            window.__sfAutoPrintedQueue = q;
-            setTimeout(() => sfPrintViaBluetooth(), 350);
+        const b = area.getAttribute('data-barcode') || '';
+        const printKey = q + '|' + b;
+        if (q && sfIsBtEnabled() && sfIsBtAutoPrint() && sfIsBtConnected() && !window.__sfAutoPrintedKeys.has(printKey)) {
+            window.__sfAutoPrintedKeys.add(printKey);
+            setTimeout(() => {
+                if (!window.__sfResettingForm && document.getElementById('sf-receipt-print-area')) {
+                    sfPrintViaBluetooth();
+                }
+            }, 350);
         }
     }
 

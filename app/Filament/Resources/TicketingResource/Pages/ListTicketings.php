@@ -271,6 +271,8 @@ class ListTicketings extends Page
                     'is_background_active' => (bool) ($event->is_background_active ?? true),
                     'is_receipt_active' => (bool) ($event->is_receipt_active ?? true),
                     'is_receipt_photo_active' => (bool) ($event->is_receipt_photo_active ?? true),
+                    'is_email_active' => (bool) ($event->is_email_active ?? true),
+                    'is_wa_active' => (bool) ($event->is_wa_active ?? true),
                     'revenue_share_percent' => (float) ($event->revenue_share_percent ?? 0),
                     'panitia_pin' => $event->panitia_pin ?? '',
                     'video_path' => $event->video_path ?? null,
@@ -336,6 +338,14 @@ class ListTicketings extends Page
                     ->default(true)
                     ->visible(fn (Get $get): bool => (bool) $get('is_receipt_active'))
                     ->helperText('Jika aktif, pengunjung dapat mengambil foto saat registrasi agar tercetak pada receipt photobooth.'),
+                Toggle::make('is_email_active')
+                    ->label('Aktifkan Kolom Email pada Registrasi (/photobooth)?')
+                    ->default(true)
+                    ->helperText('Jika dimatikan, kolom Email disembunyikan pada form registrasi dan tidak mengirim email otomatis.'),
+                Toggle::make('is_wa_active')
+                    ->label('Aktifkan Kolom WhatsApp pada Registrasi (/photobooth)?')
+                    ->default(true)
+                    ->helperText('Jika dimatikan, kolom Nomor Handphone (WhatsApp) disembunyikan pada form registrasi.'),
                 TextInput::make('revenue_share_percent')
                     ->label('Bagi Hasil Panitia (%)')
                     ->numeric()
@@ -360,6 +370,8 @@ class ListTicketings extends Page
                     $isBackground = (bool) ($data['is_background_active'] ?? true);
                     $isReceipt = (bool) ($data['is_receipt_active'] ?? true);
                     $isReceiptPhoto = $isReceipt && (bool) ($data['is_receipt_photo_active'] ?? true);
+                    $isEmailActive = (bool) ($data['is_email_active'] ?? true);
+                    $isWaActive = (bool) ($data['is_wa_active'] ?? true);
                     $sharePercent = max(0, min(100, (float) ($data['revenue_share_percent'] ?? 0)));
                     $panitiaPin = trim((string) ($data['panitia_pin'] ?? '')) ?: null;
 
@@ -384,6 +396,8 @@ class ListTicketings extends Page
                         'is_background_active' => $isBackground ? 1 : 0,
                         'is_receipt_active' => $isReceipt ? 1 : 0,
                         'is_receipt_photo_active' => $isReceiptPhoto ? 1 : 0,
+                        'is_email_active' => $isEmailActive ? 1 : 0,
+                        'is_wa_active' => $isWaActive ? 1 : 0,
                         'revenue_share_percent' => $sharePercent,
                         'panitia_pin' => $panitiaPin,
                         'video_path' => $data['video_path'] ?? null,
@@ -625,6 +639,14 @@ class ListTicketings extends Page
                         ->visible(fn (Get $get): bool => (bool) $get('is_receipt_active'))
                         ->helperText('Bisa dimatikan jika tidak ingin fitur kamera foto di form registrasi.'),
 
+                    Toggle::make('is_email_active')
+                        ->label('Aktifkan Kolom Email pada Registrasi (/photobooth)?')
+                        ->default(true),
+
+                    Toggle::make('is_wa_active')
+                        ->label('Aktifkan Kolom WhatsApp pada Registrasi (/photobooth)?')
+                        ->default(true),
+
                     TextInput::make('revenue_share_percent')
                         ->label('Bagi Hasil Panitia (%)')
                         ->numeric()
@@ -679,6 +701,8 @@ class ListTicketings extends Page
                             $isBackground = (bool) ($data['is_background_active'] ?? true);
                             $isReceipt = (bool) ($data['is_receipt_active'] ?? true);
                             $isReceiptPhoto = $isReceipt && (bool) ($data['is_receipt_photo_active'] ?? true);
+                            $isEmailActive = (bool) ($data['is_email_active'] ?? true);
+                            $isWaActive = (bool) ($data['is_wa_active'] ?? true);
                             $sharePercent = max(0, min(100, (float) ($data['revenue_share_percent'] ?? 0)));
                             $panitiaPin = trim((string) ($data['panitia_pin'] ?? '')) ?: null;
 
@@ -701,6 +725,8 @@ class ListTicketings extends Page
                                 'is_background_active' => $isBackground,
                                 'is_receipt_active' => $isReceipt,
                                 'is_receipt_photo_active' => $isReceiptPhoto,
+                                'is_email_active' => $isEmailActive,
+                                'is_wa_active' => $isWaActive,
                                 'revenue_share_percent' => $sharePercent,
                                 'panitia_pin' => $panitiaPin,
                                 'video_path' => $data['video_path'] ?? null,
@@ -715,6 +741,8 @@ class ListTicketings extends Page
                                 'is_background_active' => $isBackground ? 1 : 0,
                                 'is_receipt_active' => $isReceipt ? 1 : 0,
                                 'is_receipt_photo_active' => $isReceiptPhoto ? 1 : 0,
+                                'is_email_active' => $isEmailActive ? 1 : 0,
+                                'is_wa_active' => $isWaActive ? 1 : 0,
                                 'revenue_share_percent' => $sharePercent,
                                 'panitia_pin' => $panitiaPin,
                                 'video_path' => $data['video_path'] ?? null,

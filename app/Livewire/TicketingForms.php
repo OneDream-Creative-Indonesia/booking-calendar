@@ -34,6 +34,8 @@ class TicketingForms extends Component implements HasForms
     public $isMultipleEvents = false;
     public $isReceiptActive = true;
     public $isReceiptPhotoActive = true;
+    public $isEmailActive = true;
+    public $isWaActive = true;
     public $registered_at = null;
 
     public $nama;
@@ -73,10 +75,18 @@ class TicketingForms extends Component implements HasForms
                     ? (bool) $event->is_receipt_photo_active
                     : true
             );
+            $this->isEmailActive = property_exists($event, 'is_email_active')
+                ? (bool) $event->is_email_active
+                : true;
+            $this->isWaActive = property_exists($event, 'is_wa_active')
+                ? (bool) $event->is_wa_active
+                : true;
         } else {
             $this->event_name = 'Snap Fun Photobooth';
             $this->isReceiptActive = true;
             $this->isReceiptPhotoActive = true;
+            $this->isEmailActive = true;
+            $this->isWaActive = true;
         }
     }
 
@@ -164,8 +174,14 @@ class TicketingForms extends Component implements HasForms
                     'regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
                     'email' => 'Format email tidak valid.',
                 ])
-                ->required(),
-            TextInput::make('telpon')->label('Nomor Handphone (WhatsApp)')->numeric()->placeholder('08xx-xxxx-xxxx')->required(),
+                ->visible(fn () => (bool) $this->isEmailActive)
+                ->required(fn () => (bool) $this->isEmailActive),
+            TextInput::make('telpon')
+                ->label('Nomor Handphone (WhatsApp)')
+                ->numeric()
+                ->placeholder('08xx-xxxx-xxxx')
+                ->visible(fn () => (bool) $this->isWaActive)
+                ->required(fn () => (bool) $this->isWaActive),
             
             Grid::make(2)->schema([
                 TextInput::make('jumlah')
@@ -199,21 +215,33 @@ class TicketingForms extends Component implements HasForms
             return;
         }
 
-        $this->nama = self::formatTitleCaseName($this->nama);
-        $this->email = strtolower(trim((string) $this->email));
+        $this->syncEventReceiptSettings($this->event_id);
 
-        $validate = $this->validate([
-            'event_id' => 'nullable', 
+        $this->nama = self::formatTitleCaseName($this->nama);
+        $this->email = $this->isEmailActive ? strtolower(trim((string) $this->email)) : '';
+        $this->telpon = $this->isWaActive ? trim((string) $this->telpon) : '';
+
+        $rules = [
+            'event_id' => 'nullable',
             'nama' => 'required|string|max:255',
-            'email' => ['required', 'string', 'email', 'max:255', 'regex:/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i'],
-            'telpon' => 'required|string|max:15',
+            'email' => $this->isEmailActive
+                ? ['required', 'string', 'email', 'max:255', 'regex:/^[a-zA-Z0-9._%+\-]+@(gmail\.com|icloud\.com)$/i']
+                : ['nullable', 'string', 'max:255'],
+            'telpon' => $this->isWaActive
+                ? 'required|string|max:15'
+                : 'nullable|string|max:15',
             'jumlah' => 'required|integer|min:0',
             'cetak' => 'required|integer|min:0',
             'transaction_type' => 'required|string|in:tunai,qris',
-        ], [
+        ];
+
+        $validate = $this->validate($rules, [
             'email.regex' => 'Email hanya boleh menggunakan @gmail.com atau @icloud.com.',
             'email.email' => 'Format email tidak valid.',
         ]);
+
+        $validate['email'] = $this->isEmailActive ? strtolower(trim((string) ($validate['email'] ?? ''))) : '';
+        $validate['telpon'] = $this->isWaActive ? trim((string) ($validate['telpon'] ?? '')) : '';
 
         $this->isSubmitting = true;
 
@@ -344,17 +372,19 @@ class TicketingForms extends Component implements HasForms
                     \Log::warning('Gagal membuat folder GDrive (afterResponse): ' . $e->getMessage());
                 }
 
-                try {
-                    $emailData = [
-                        'nama' => $customerName,
-                        'queue_number' => $newNumber,
-                        'album_id' => $albumId,
-                        'drive_link' => $galleryUrl,
-                    ];
+                if (!empty($customerEmail) && filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
+                    try {
+                        $emailData = [
+                            'nama' => $customerName,
+                            'queue_number' => $newNumber,
+                            'album_id' => $albumId,
+                            'drive_link' => $galleryUrl,
+                        ];
 
-                    Mail::to($customerEmail)->send(new PhotoboothTicketMail($emailData));
-                } catch (\Throwable $e) {
-                    \Log::warning('Gagal kirim email tiket photobooth (afterResponse): ' . $e->getMessage());
+                        Mail::to($customerEmail)->send(new PhotoboothTicketMail($emailData));
+                    } catch (\Throwable $e) {
+                        \Log::warning('Gagal kirim email tiket photobooth (afterResponse): ' . $e->getMessage());
+                    }
                 }
             })->afterResponse();
 
