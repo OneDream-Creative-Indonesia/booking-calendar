@@ -1171,7 +1171,7 @@
         sfShowBtModalMsg('Koneksi printer diputuskan.', false);
     }
 
-    async function sfBtWriteBytes(bytes, chunkSize = 64, delayMs = 18) {
+    async function sfBtWriteBytes(bytes, chunkSize = 20, delayMs = 20) {
         if (sfIsSerialConnected()) {
             const writer = window.__sfSerialPort.writable.getWriter();
             try {
@@ -1188,13 +1188,20 @@
 
         if (!sfIsBleConnected()) throw new Error('Printer belum terhubung.');
         const ch = window.__sfBtChar;
-        // iOS (Bluefy) lebih stabil dengan paket 20 byte; Android/Windows 64 byte
-        const effectiveChunk = sfIsIOS() ? 20 : chunkSize;
-        const effectiveDelay = sfIsIOS() ? 25 : delayMs;
+        // Utamakan write dengan ACK (writeValueWithResponse / writeValue) agar RPP02N tidak pernah kehilangan paket data gambar/QR
+        const canWriteAck = Boolean(ch.properties.write);
+        const effectiveChunk = canWriteAck ? (sfIsIOS() ? 20 : Math.min(chunkSize, 48)) : 20;
+        const effectiveDelay = canWriteAck ? (sfIsIOS() ? 18 : 10) : 32;
 
         for (let i = 0; i < bytes.length; i += effectiveChunk) {
             const slice = bytes.slice(i, i + effectiveChunk);
-            if (ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function') {
+            if (canWriteAck) {
+                if (typeof ch.writeValueWithResponse === 'function') {
+                    await ch.writeValueWithResponse(slice);
+                } else {
+                    await ch.writeValue(slice);
+                }
+            } else if (typeof ch.writeValueWithoutResponse === 'function') {
                 await ch.writeValueWithoutResponse(slice);
             } else {
                 await ch.writeValue(slice);
@@ -1236,7 +1243,8 @@
                 try {
                     const targetW = Math.min(maxWidth, img.width);
                     const width = Math.floor(targetW / 8) * 8 || 8;
-                    const height = Math.max(8, Math.round(img.height * (width / img.width)));
+                    const drawH = Math.max(8, Math.round(img.height * (width / img.width)));
+                    const height = drawH + 4;
 
                     const canvas = document.createElement('canvas');
                     canvas.width = width;
@@ -1244,7 +1252,7 @@
                     const ctx = canvas.getContext('2d');
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, width, height);
-                    ctx.drawImage(img, 0, 0, width, height);
+                    ctx.drawImage(img, 0, 0, width, drawH);
 
                     const imgData = ctx.getImageData(0, 0, width, height).data;
                     const gray = new Float32Array(width * height);
@@ -1397,12 +1405,13 @@
             topBytes.push(0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00);
             topBytes.push(...sfEncodeAscii('--------------------------------\n'));
 
-            await sfBtWriteBytes(new Uint8Array(topBytes), 48, 22);
+            await sfBtWriteBytes(new Uint8Array(topBytes), 40, 15);
             // Beri jeda singkat agar buffer thermal printer kosong sebelum mencetak QR Code
-            await new Promise((r) => setTimeout(r, 380));
+            await new Promise((r) => setTimeout(r, 450));
 
-            // Bagian QR Code & Footer
+            // Bagian QR Code & Footer — reset printer state (ESC @) agar graphics mode tidak memotong QR pada RPP02N
             const qrBytes = [];
+            qrBytes.push(0x1B, 0x40);       // Reset printer state (fix bug RPP02N QR terpotong setelah GS v 0)
             qrBytes.push(0x1B, 0x61, 0x01); // Center align
             qrBytes.push(0x1B, 0x45, 0x01);
             qrBytes.push(...sfEncodeAscii('Scan QR untuk Soft File\n\n'));
@@ -1428,7 +1437,7 @@
             qrBytes.push(...sfEncodeAscii('Terima kasih sudah foto bareng!\n'));
             qrBytes.push(...sfEncodeAscii('@snapfunstudio\n\n\n\n'));
 
-            await sfBtWriteBytes(new Uint8Array(qrBytes), 40, 25);
+            await sfBtWriteBytes(new Uint8Array(qrBytes), 40, 15);
             sfShowPrintFeedback('Struk berhasil dicetak ke ' + sfGetPrinterName() + '!', false);
         } catch (err) {
             sfShowPrintFeedback('Gagal mencetak: ' + (err?.message || err), true);
