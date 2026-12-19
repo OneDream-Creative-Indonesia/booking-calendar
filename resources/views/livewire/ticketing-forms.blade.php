@@ -185,13 +185,23 @@
             }
             #sf-receipt-print-area {
                 display: block !important;
-                width: 58mm !important;
-                max-width: 58mm !important;
+                width: 48mm !important;
+                max-width: 48mm !important;
                 border: none !important;
                 border-radius: 0 !important;
                 box-shadow: none !important;
                 margin: 0 auto !important;
-                padding: 2mm 2.5mm !important;
+                padding: 1.5mm 1mm !important;
+                overflow: visible !important;
+            }
+            #sf-receipt-qr-img {
+                width: 36mm !important;
+                height: 36mm !important;
+                max-width: 100% !important;
+            }
+            #sf-receipt-logo-img {
+                width: 40mm !important;
+                max-width: 100% !important;
             }
         }
     </style>
@@ -1208,9 +1218,10 @@
         const pL = storeLen & 0xff;
         const pH = (storeLen >> 8) & 0xff;
         return [
+            0x1B, 0x61, 0x01,                                     // Pastikan Center Align
             0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00, // Model 2
-            0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06,       // Module size 6 (58mm ideal)
-            0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31,       // Error correction M
+            0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x05,       // Module size 5 (pas & aman tidak terpotong di 58mm)
+            0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x30,       // Error correction L (versi QR lebih ringkas & cepat scan)
             0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30, ...data,  // Store data
             0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30,       // Print QR
         ];
@@ -1348,69 +1359,76 @@
             const photoEnabled = area.getAttribute('data-photo-enabled') === '1';
             const photoData = photoEnabled ? sfGetStoredPhoto() : '';
 
-            const bytes = [];
-            bytes.push(0x1B, 0x40);       // ESC @ init
-            bytes.push(0x1B, 0x61, 0x01); // Center align
+            // Kirim bagian atas (Logo + Foto + Antrean) dulu agar buffer BLE RPP02N tidak penuh saat mencetak QR
+            const topBytes = [];
+            topBytes.push(0x1B, 0x40);       // ESC @ init
+            topBytes.push(0x1B, 0x61, 0x01); // Center align
 
             // Header Logo SnapFun Booth
             const logoRaster = await sfImageUrlToEscPosRaster(logoUrl, 288, false);
             if (logoRaster.length) {
-                bytes.push(...logoRaster);
-                bytes.push(...sfEncodeAscii('\n'));
+                topBytes.push(...logoRaster);
+                topBytes.push(...sfEncodeAscii('\n'));
             } else {
-                bytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01);
-                bytes.push(...sfEncodeAscii('SNAPFUN BOOTH\n'));
-                bytes.push(0x1D, 0x21, 0x00);
+                topBytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01);
+                topBytes.push(...sfEncodeAscii('SNAPFUN BOOTH\n'));
+                topBytes.push(0x1D, 0x21, 0x00);
             }
-            bytes.push(0x1B, 0x45, 0x01);
-            bytes.push(...sfEncodeAscii(eventName + '\n'));
-            bytes.push(0x1B, 0x45, 0x00); // Bold off
-            if (regDate) bytes.push(...sfEncodeAscii(regDate + '\n'));
-            bytes.push(...sfEncodeAscii('--------------------------------\n'));
+            topBytes.push(0x1B, 0x45, 0x01);
+            topBytes.push(...sfEncodeAscii(eventName + '\n'));
+            topBytes.push(0x1B, 0x45, 0x00); // Bold off
+            if (regDate) topBytes.push(...sfEncodeAscii(regDate + '\n'));
+            topBytes.push(...sfEncodeAscii('--------------------------------\n'));
 
-            // Foto Receipt Photobooth (Floyd-Steinberg dithering 384px)
+            // Foto Receipt Photobooth (Floyd-Steinberg dithering 352px — aman di 58mm)
             if (photoData) {
-                const photoRaster = await sfImageUrlToEscPosRaster(photoData, 368, true);
+                const photoRaster = await sfImageUrlToEscPosRaster(photoData, 352, true);
                 if (photoRaster.length) {
-                    bytes.push(...photoRaster);
-                    bytes.push(...sfEncodeAscii('\nSNAP FUN PHOTOBOOTH\n'));
-                    bytes.push(...sfEncodeAscii('--------------------------------\n'));
+                    topBytes.push(...photoRaster);
+                    topBytes.push(...sfEncodeAscii('\nSNAP FUN PHOTOBOOTH\n'));
+                    topBytes.push(...sfEncodeAscii('--------------------------------\n'));
                 }
             }
 
             // Nomor Antrean
-            bytes.push(...sfEncodeAscii('NOMOR ANTREAN\n'));
-            bytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x22); // Extra bold large
-            bytes.push(...sfEncodeAscii(queueNo + '\n'));
-            bytes.push(0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00);
-            bytes.push(...sfEncodeAscii('--------------------------------\n'));
+            topBytes.push(...sfEncodeAscii('NOMOR ANTREAN\n'));
+            topBytes.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x22); // Extra bold large
+            topBytes.push(...sfEncodeAscii(queueNo + '\n'));
+            topBytes.push(0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00);
+            topBytes.push(...sfEncodeAscii('--------------------------------\n'));
 
-            // QR Code untuk Soft File
-            bytes.push(0x1B, 0x45, 0x01);
-            bytes.push(...sfEncodeAscii('Scan QR untuk Soft File\n\n'));
-            bytes.push(0x1B, 0x45, 0x00);
+            await sfBtWriteBytes(new Uint8Array(topBytes), 48, 22);
+            // Beri jeda singkat agar buffer thermal printer kosong sebelum mencetak QR Code
+            await new Promise((r) => setTimeout(r, 380));
+
+            // Bagian QR Code & Footer
+            const qrBytes = [];
+            qrBytes.push(0x1B, 0x61, 0x01); // Center align
+            qrBytes.push(0x1B, 0x45, 0x01);
+            qrBytes.push(...sfEncodeAscii('Scan QR untuk Soft File\n\n'));
+            qrBytes.push(0x1B, 0x45, 0x00);
 
             if (sfIsBtQrRaster()) {
                 const qrImgEl = document.getElementById('sf-receipt-qr-img');
-                const qrRaster = qrImgEl ? await sfImageUrlToEscPosRaster(qrImgEl.src, 224, false) : [];
+                const qrRaster = qrImgEl ? await sfImageUrlToEscPosRaster(qrImgEl.src, 200, false) : [];
                 if (qrRaster.length) {
-                    bytes.push(...qrRaster);
-                    bytes.push(...sfEncodeAscii('\n'));
+                    qrBytes.push(...qrRaster);
+                    qrBytes.push(...sfEncodeAscii('\n'));
                 } else {
-                    bytes.push(...sfEscPosQrBytes(galleryUrl));
+                    qrBytes.push(...sfEscPosQrBytes(galleryUrl));
                 }
             } else {
-                bytes.push(...sfEscPosQrBytes(galleryUrl));
+                qrBytes.push(...sfEscPosQrBytes(galleryUrl));
             }
 
-            bytes.push(0x1B, 0x45, 0x01);
-            bytes.push(...sfEncodeAscii('\n' + albumCode + '\n'));
-            bytes.push(0x1B, 0x45, 0x00);
-            bytes.push(...sfEncodeAscii('--------------------------------\n'));
-            bytes.push(...sfEncodeAscii('Terima kasih sudah foto bareng!\n'));
-            bytes.push(...sfEncodeAscii('@snapfunstudio\n\n\n\n'));
+            qrBytes.push(0x1B, 0x45, 0x01);
+            qrBytes.push(...sfEncodeAscii('\n' + albumCode + '\n'));
+            qrBytes.push(0x1B, 0x45, 0x00);
+            qrBytes.push(...sfEncodeAscii('--------------------------------\n'));
+            qrBytes.push(...sfEncodeAscii('Terima kasih sudah foto bareng!\n'));
+            qrBytes.push(...sfEncodeAscii('@snapfunstudio\n\n\n\n'));
 
-            await sfBtWriteBytes(new Uint8Array(bytes), 64, 20);
+            await sfBtWriteBytes(new Uint8Array(qrBytes), 40, 25);
             sfShowPrintFeedback('Struk berhasil dicetak ke ' + sfGetPrinterName() + '!', false);
         } catch (err) {
             sfShowPrintFeedback('Gagal mencetak: ' + (err?.message || err), true);
