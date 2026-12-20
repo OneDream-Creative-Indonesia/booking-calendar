@@ -493,7 +493,8 @@
                         data-barcode="{{ $barcodeValue }}"
                         data-logo="{{ asset('img/logo/snapfun-booth-receipt.png') }}"
                         data-event="{{ $this->event_name }}"
-                        data-date="{{ $this->registered_at ?: now()->format('d/m/Y H:i') }}"
+                        data-nama="{{ $this->nama }}"
+                        data-cetak="{{ (int) $this->cetak }}"
                         data-queue="{{ $this->queue_number }}"
                         data-gallery="{{ $galleryUrl }}"
                         data-photo-enabled="{{ $this->isReceiptPhotoActive ? '1' : '0' }}"
@@ -507,7 +508,7 @@
                             >
                         </div>
                         <div style="font-size: 11px; font-weight: 700; margin-top: 2px;">{{ $this->event_name }}</div>
-                        <div style="font-size: 10px; margin-top: 2px;">{{ $this->registered_at ?: now()->format('d/m/Y H:i') }}</div>
+                        <div style="font-size: 11px; font-weight: 700; margin-top: 2px;">{{ $this->nama }} • {{ (int) $this->cetak }} Cetak</div>
 
                         <hr class="sf-receipt-divider">
 
@@ -1360,7 +1361,8 @@
         try {
             const logoUrl = area.getAttribute('data-logo') || SF_RECEIPT_LOGO_URL;
             const eventName = area.getAttribute('data-event') || 'Snap Fun Photobooth';
-            const regDate = area.getAttribute('data-date') || '';
+            const customerName = area.getAttribute('data-nama') || '';
+            const cetakQty = area.getAttribute('data-cetak') || '0';
             const queueNo = area.getAttribute('data-queue') || '';
             const albumCode = area.getAttribute('data-barcode') || '';
             const galleryUrl = area.getAttribute('data-gallery') || '';
@@ -1385,7 +1387,8 @@
             topBytes.push(0x1B, 0x45, 0x01);
             topBytes.push(...sfEncodeAscii(eventName + '\n'));
             topBytes.push(0x1B, 0x45, 0x00); // Bold off
-            if (regDate) topBytes.push(...sfEncodeAscii(regDate + '\n'));
+            const namePrintLine = (customerName ? customerName + ' | ' : '') + cetakQty + ' Cetak';
+            topBytes.push(...sfEncodeAscii(namePrintLine + '\n'));
             topBytes.push(...sfEncodeAscii('--------------------------------\n'));
 
             // Foto Receipt Photobooth (Floyd-Steinberg dithering 352px — aman di 58mm)
