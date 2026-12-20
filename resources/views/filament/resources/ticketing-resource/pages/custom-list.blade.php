@@ -657,6 +657,110 @@
 
     <x-filament-actions::modals />
 
+    <!-- IKON PENGATURAN PRINTER BLUETOOTH (POJOK KANAN BAWAH, SAMA DENGAN /photobooth) -->
+    <div wire:ignore class="sf-no-print">
+        <button
+            type="button"
+            id="sf-admin-bt-gear-btn"
+            onclick="window.sfOpenAdminBtModal()"
+            title="Pengaturan Printer Bluetooth (58mm RPP02N)"
+            style="position:fixed;bottom:20px;right:20px;z-index:60;width:44px;height:44px;border-radius:999px;background:rgba(17,24,39,0.9);color:#ffffff;border:1px solid rgba(255,255,255,0.22);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,0.28);cursor:pointer;backdrop-filter:blur(6px);"
+        >
+            <svg style="width:21px;height:21px;" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+            </svg>
+            <span id="sf-admin-bt-dot" style="position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:999px;background:#f59e0b;border:2px solid #111827;"></span>
+        </button>
+
+        <!-- MODAL PENGATURAN PRINTER BLUETOOTH (ADMIN) -->
+        <div
+            id="sf-admin-bt-modal"
+            onclick="if(event.target === this) window.sfCloseAdminBtModal()"
+            style="display:none;position:fixed;inset:0;z-index:90;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;padding:16px;"
+        >
+            <div style="background:#ffffff;color:#111827;width:100%;max-width:360px;border-radius:16px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,0.28);text-align:left;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                    <div>
+                        <div style="font-size:15px;font-weight:800;">Printer Thermal 58mm</div>
+                        <div style="font-size:11px;color:#6b7280;">Android • Windows • iOS (RPP02N)</div>
+                    </div>
+                    <button type="button" onclick="window.sfCloseAdminBtModal()" style="border:0;background:#f3f4f6;color:#374151;width:28px;height:28px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
+                </div>
+
+                <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#f9fafb;border:1px solid #e5e7eb;margin-bottom:10px;cursor:pointer;">
+                    <div>
+                        <div style="font-size:12px;font-weight:700;">Aktifkan Direct Print (ESC/POS)</div>
+                        <div style="font-size:10px;color:#6b7280;">Nonaktifkan jika ingin pakai print browser biasa</div>
+                    </div>
+                    <input type="checkbox" id="sf-admin-bt-enable-toggle" onchange="window.sfAdminToggleBtEnabled(this.checked)" style="width:18px;height:18px;accent-color:#1759CA;cursor:pointer;">
+                </label>
+
+                <div id="sf-admin-bt-controls-wrap">
+                    <div style="padding:10px 12px;border-radius:10px;border:1px solid #e5e7eb;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                        <div>
+                            <div style="font-size:10px;color:#6b7280;text-transform:uppercase;font-weight:700;">Status Printer</div>
+                            <div id="sf-admin-bt-status-text" style="font-size:12px;font-weight:800;color:#6b7280;">Belum Terhubung</div>
+                        </div>
+                        <span id="sf-admin-bt-status-pill" style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:#f3f4f6;color:#6b7280;">Offline</span>
+                    </div>
+
+                    <div id="sf-admin-bt-ios-hint" style="display:none;padding:9px 11px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:11px;line-height:1.45;margin-bottom:10px;">
+                        <strong>Pengguna iPhone / iPad (iOS):</strong> Untuk cetak Bluetooth langsung ke <strong>RPP02N</strong>, buka halaman ini lewat browser <strong>Bluefy</strong> (App Store), atau gunakan <strong>Print Struk (Browser)</strong>.
+                    </div>
+
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                        <button
+                            type="button"
+                            id="sf-admin-bt-connect-btn"
+                            onclick="window.sfAdminConnectBluetooth()"
+                            style="flex:1;min-width:135px;background:#1759CA;color:#ffffff;border:0;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+                        >
+                            Hubungkan Bluetooth
+                        </button>
+                        <button
+                            type="button"
+                            id="sf-admin-bt-serial-connect-btn"
+                            onclick="window.sfAdminConnectSerial()"
+                            style="display:none;flex:1;min-width:135px;background:#0f766e;color:#ffffff;border:0;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+                        >
+                            COM / USB (Windows)
+                        </button>
+                        <button
+                            type="button"
+                            id="sf-admin-bt-disconnect-btn"
+                            onclick="window.sfAdminDisconnectPrinter()"
+                            style="display:none;flex:1;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+                        >
+                            Putuskan
+                        </button>
+                        <button
+                            type="button"
+                            id="sf-admin-bt-test-btn"
+                            onclick="window.sfAdminTestPrint()"
+                            style="background:#f3f4f6;color:#111827;border:1px solid #d1d5db;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+                        >
+                            Test Print
+                        </button>
+                    </div>
+
+                    <label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;margin-bottom:8px;cursor:pointer;">
+                        <div>
+                            <div style="font-size:12px;font-weight:700;">QR Mode Gambar (Fallback)</div>
+                            <div style="font-size:10px;color:#6b7280;">Aktifkan hanya jika QR bawaan tidak muncul</div>
+                        </div>
+                        <input type="checkbox" id="sf-admin-bt-qrraster-toggle" onchange="window.sfAdminToggleQrRaster(this.checked)" style="width:16px;height:16px;accent-color:#1759CA;cursor:pointer;">
+                    </label>
+                </div>
+
+                <div id="sf-admin-bt-modal-msg" style="display:none;font-size:11px;font-weight:600;padding:8px 10px;border-radius:8px;margin-top:6px;"></div>
+                <div style="font-size:10px;color:#6b7280;margin-top:8px;line-height:1.45;">
+                    <strong>Auto-Reconnect:</strong> Windows (COM/USB) otomatis terhubung ulang saat reload. Di Chrome Android, aktifkan <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> agar izin printer tersimpan permanen.
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL PRINT STRUK DARI LIST REGISTRASI -->
     <div
         wire:ignore
@@ -667,7 +771,10 @@
         <div style="background:#ffffff;color:#111827;width:100%;max-width:360px;max-height:92vh;overflow-y:auto;border-radius:16px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
                 <div style="font-size:15px;font-weight:800;">Print Struk Antrean</div>
-                <button type="button" onclick="window.sfCloseAdminReceipt()" style="border:0;background:#f3f4f6;color:#374151;width:28px;height:28px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <button type="button" onclick="window.sfOpenAdminBtModal()" title="Pengaturan Printer" style="border:1px solid #d1d5db;background:#f9fafb;color:#374151;height:28px;padding:0 8px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">Atur Printer</button>
+                    <button type="button" onclick="window.sfCloseAdminReceipt()" style="border:0;background:#f3f4f6;color:#374151;width:28px;height:28px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
+                </div>
             </div>
 
             <!-- PREVIEW STRUK 58MM -->
@@ -715,24 +822,25 @@
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
                 <button
                     type="button"
-                    onclick="window.sfAdminPrintBrowser()"
+                    id="sf-admin-direct-print-btn"
+                    onclick="window.sfAdminSmartPrint()"
                     style="width:100%;background:#111827;color:#ffffff;border:0;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer;"
                 >
-                    Print Struk (Browser / Thermal)
+                    Print Struk
                 </button>
                 <div style="display:flex;gap:8px;">
                     <button
                         type="button"
-                        onclick="window.sfAdminPrintBt()"
-                        style="flex:1;background:#1759CA;color:#ffffff;border:0;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:700;cursor:pointer;"
+                        onclick="window.sfAdminPrintBrowser()"
+                        style="flex:1;background:#f3f4f6;color:#111827;border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;font-size:11px;font-weight:700;cursor:pointer;"
                     >
-                        Bluetooth (58mm)
+                        Print Browser
                     </button>
                     <button
                         type="button"
                         id="sf-admin-serial-btn"
                         onclick="window.sfAdminPrintSerial()"
-                        style="flex:1;background:#0f766e;color:#ffffff;border:0;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:700;cursor:pointer;"
+                        style="display:none;flex:1;background:#0f766e;color:#ffffff;border:0;border-radius:10px;padding:8px 10px;font-size:11px;font-weight:700;cursor:pointer;"
                     >
                         COM / USB
                     </button>
@@ -752,11 +860,51 @@
                 '0000ff00-0000-1000-8000-00805f9b34fb',
                 '0000ae30-0000-1000-8000-00805f9b34fb',
             ];
-            let currentData = null;
-            let btDevice = null;
-            let btChar = null;
-            let serialPort = null;
 
+            window.__sfAdminBtDevice = window.__sfAdminBtDevice || null;
+            window.__sfAdminBtChar = window.__sfAdminBtChar || null;
+            window.__sfAdminSerialPort = window.__sfAdminSerialPort || null;
+            window.__sfAdminBtManualDisconnect = Boolean(window.__sfAdminBtManualDisconnect);
+            window.__sfAdminBtPrinting = false;
+            let currentData = null;
+
+            function isIOS() {
+                return /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+                    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            }
+            function isEnabled() {
+                try {
+                    const v = localStorage.getItem('sf_bt_enabled');
+                    return v === null ? true : v === '1';
+                } catch (e) { return true; }
+            }
+            function isQrRaster() {
+                try { return localStorage.getItem('sf_bt_qrraster') === '1'; } catch (e) { return false; }
+            }
+            function isSerialConnected() {
+                return Boolean(window.__sfAdminSerialPort && window.__sfAdminSerialPort.writable);
+            }
+            function isBleConnected() {
+                return Boolean(window.__sfAdminBtDevice && window.__sfAdminBtDevice.gatt && window.__sfAdminBtDevice.gatt.connected && window.__sfAdminBtChar);
+            }
+            function isConnected() {
+                return isBleConnected() || isSerialConnected();
+            }
+            function getPrinterName() {
+                if (isBleConnected()) return window.__sfAdminBtDevice?.name || 'RPP02N (BLE)';
+                if (isSerialConnected()) return 'Printer Serial / COM / USB';
+                return 'Belum Terhubung';
+            }
+
+            function setModalMsg(msg, isError) {
+                const el = document.getElementById('sf-admin-bt-modal-msg');
+                if (!el) return;
+                el.textContent = msg;
+                el.style.display = 'block';
+                el.style.background = isError ? '#fef2f2' : '#f0fdf4';
+                el.style.color = isError ? '#b91c1c' : '#15803d';
+                el.style.border = isError ? '1px solid #fecaca' : '1px solid #bbf7d0';
+            }
             function setFeedback(msg, isError) {
                 const el = document.getElementById('sf-admin-r-feedback');
                 if (!el) return;
@@ -765,6 +913,188 @@
                 el.style.background = isError ? '#fef2f2' : '#f0fdf4';
                 el.style.color = isError ? '#b91c1c' : '#15803d';
                 el.style.border = isError ? '1px solid #fecaca' : '1px solid #bbf7d0';
+            }
+
+            function updateUi() {
+                const enabled = isEnabled();
+                const connected = isConnected();
+                const hasBle = Boolean(navigator.bluetooth);
+                const hasSerial = Boolean(navigator.serial);
+
+                const enableToggle = document.getElementById('sf-admin-bt-enable-toggle');
+                const qrToggle = document.getElementById('sf-admin-bt-qrraster-toggle');
+                const wrap = document.getElementById('sf-admin-bt-controls-wrap');
+                const iosHint = document.getElementById('sf-admin-bt-ios-hint');
+                const dot = document.getElementById('sf-admin-bt-dot');
+                const statusText = document.getElementById('sf-admin-bt-status-text');
+                const statusPill = document.getElementById('sf-admin-bt-status-pill');
+                const connectBtn = document.getElementById('sf-admin-bt-connect-btn');
+                const serialConnectBtn = document.getElementById('sf-admin-bt-serial-connect-btn');
+                const disconnectBtn = document.getElementById('sf-admin-bt-disconnect-btn');
+                const testBtn = document.getElementById('sf-admin-bt-test-btn');
+                const directBtn = document.getElementById('sf-admin-direct-print-btn');
+                const serialBtn = document.getElementById('sf-admin-serial-btn');
+
+                if (enableToggle) enableToggle.checked = enabled;
+                if (qrToggle) qrToggle.checked = isQrRaster();
+                if (wrap) wrap.style.display = enabled ? 'block' : 'none';
+                if (iosHint) iosHint.style.display = (isIOS() && !hasBle) ? 'block' : 'none';
+                if (dot) dot.style.background = !enabled ? '#6b7280' : (connected ? '#22c55e' : '#f59e0b');
+
+                if (statusText && statusPill) {
+                    if (connected) {
+                        statusText.textContent = getPrinterName();
+                        statusText.style.color = '#15803d';
+                        statusPill.textContent = isSerialConnected() ? 'COM/USB' : 'Bluetooth';
+                        statusPill.style.background = '#dcfce7';
+                        statusPill.style.color = '#15803d';
+                    } else {
+                        statusText.textContent = 'Belum Terhubung';
+                        statusText.style.color = '#6b7280';
+                        statusPill.textContent = 'Offline';
+                        statusPill.style.background = '#f3f4f6';
+                        statusPill.style.color = '#6b7280';
+                    }
+                }
+                if (connectBtn) connectBtn.style.display = (!connected && hasBle) ? 'inline-block' : 'none';
+                if (serialConnectBtn) serialConnectBtn.style.display = (!connected && hasSerial) ? 'inline-block' : 'none';
+                if (disconnectBtn) disconnectBtn.style.display = connected ? 'inline-block' : 'none';
+                if (testBtn) testBtn.style.display = (hasBle || hasSerial) ? 'inline-block' : 'none';
+                if (serialBtn) serialBtn.style.display = (enabled && hasSerial && !isSerialConnected()) ? 'inline-block' : 'none';
+
+                if (directBtn) {
+                    if (enabled && connected) {
+                        directBtn.textContent = 'Print Langsung (' + getPrinterName() + ')';
+                        directBtn.style.background = '#1759CA';
+                    } else if (enabled && (hasBle || hasSerial)) {
+                        directBtn.textContent = 'Print Bluetooth / Direct (58mm)';
+                        directBtn.style.background = '#111827';
+                    } else {
+                        directBtn.textContent = 'Print Struk';
+                        directBtn.style.background = '#111827';
+                    }
+                }
+            }
+
+            async function attachBleDevice(device, silent) {
+                if (!device) return false;
+                if (!device.__sfAdminListenerAttached) {
+                    device.__sfAdminListenerAttached = true;
+                    device.addEventListener('gattserverdisconnected', () => {
+                        window.__sfAdminBtChar = null;
+                        updateUi();
+                        if (!window.__sfAdminBtManualDisconnect && isEnabled()) {
+                            setTimeout(() => {
+                                if (!isBleConnected() && !window.__sfAdminBtManualDisconnect) {
+                                    attachBleDevice(device, true).catch(() => {});
+                                }
+                            }, 1500);
+                        }
+                    });
+                }
+                const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
+                const services = await server.getPrimaryServices();
+                let writeChar = null;
+                for (const svc of services) {
+                    try {
+                        const chars = await svc.getCharacteristics();
+                        for (const ch of chars) {
+                            if (ch.properties.write || ch.properties.writeWithoutResponse) {
+                                writeChar = ch;
+                                break;
+                            }
+                        }
+                        if (writeChar) break;
+                    } catch (e) {}
+                }
+                if (!writeChar) {
+                    if (!silent) setModalMsg('Karakteristik tulis BLE tidak ditemukan. Di Windows, coba tombol COM / USB.', true);
+                    return false;
+                }
+                window.__sfAdminBtManualDisconnect = false;
+                window.__sfAdminBtDevice = device;
+                window.__sfAdminBtChar = writeChar;
+                try {
+                    localStorage.setItem('sf_bt_last_type', 'ble');
+                    localStorage.setItem('sf_bt_last_id', device.id || '');
+                    localStorage.setItem('sf_bt_last_name', device.name || '');
+                } catch (e) {}
+                updateUi();
+                if (!silent) setModalMsg('Berhasil terhubung ke ' + (device.name || 'Printer Bluetooth') + '!', false);
+                return true;
+            }
+
+            async function attachSerialPort(port, silent) {
+                if (!port) return false;
+                try {
+                    if (!port.writable) await port.open({ baudRate: 9600 });
+                } catch (openErr) {
+                    if (!port.writable) throw openErr;
+                }
+                if (!port.__sfAdminListenerAttached) {
+                    port.__sfAdminListenerAttached = true;
+                    port.addEventListener('disconnect', () => {
+                        window.__sfAdminSerialPort = null;
+                        updateUi();
+                    });
+                }
+                window.__sfAdminBtManualDisconnect = false;
+                window.__sfAdminSerialPort = port;
+                try { localStorage.setItem('sf_bt_last_type', 'serial'); } catch (e) {}
+                updateUi();
+                if (!silent) setModalMsg('Berhasil terhubung ke Port Serial / COM / USB!', false);
+                return true;
+            }
+
+            async function autoReconnect() {
+                if (!isEnabled() || isConnected() || window.__sfAdminBtManualDisconnect) return;
+                let lastType = '', lastId = '', lastName = '';
+                try {
+                    lastType = localStorage.getItem('sf_bt_last_type') || '';
+                    lastId = localStorage.getItem('sf_bt_last_id') || '';
+                    lastName = localStorage.getItem('sf_bt_last_name') || '';
+                } catch (e) {}
+
+                if (navigator.serial && typeof navigator.serial.getPorts === 'function' && (lastType === 'serial' || !lastType)) {
+                    try {
+                        const ports = await navigator.serial.getPorts();
+                        if (ports && ports.length > 0) {
+                            await attachSerialPort(ports[0], true);
+                            if (isConnected()) return;
+                        }
+                    } catch (e) {}
+                }
+
+                if (navigator.bluetooth && typeof navigator.bluetooth.getDevices === 'function') {
+                    try {
+                        const devices = await navigator.bluetooth.getDevices();
+                        if (devices && devices.length > 0) {
+                            const target = devices.find((d) => (lastId && d.id === lastId) || (lastName && d.name === lastName)) || devices[0];
+                            if (target) {
+                                try {
+                                    await attachBleDevice(target, true);
+                                } catch (err) {
+                                    if (typeof target.watchAdvertisements === 'function') {
+                                        try {
+                                            const ac = new AbortController();
+                                            const onAdv = async () => {
+                                                ac.abort();
+                                                target.removeEventListener('advertisementreceived', onAdv);
+                                                await attachBleDevice(target, true).catch(() => {});
+                                            };
+                                            target.addEventListener('advertisementreceived', onAdv);
+                                            await target.watchAdvertisements({ signal: ac.signal });
+                                            setTimeout(() => {
+                                                ac.abort();
+                                                target.removeEventListener('advertisementreceived', onAdv);
+                                            }, 6000);
+                                        } catch (e2) {}
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e) {}
+                }
             }
 
             function encodeAscii(str) {
@@ -826,9 +1156,9 @@
                 });
             }
 
-            async function writeToPrinter(bytes, mode) {
-                if (mode === 'serial') {
-                    const writer = serialPort.writable.getWriter();
+            async function writeBytes(bytes) {
+                if (isSerialConnected()) {
+                    const writer = window.__sfAdminSerialPort.writable.getWriter();
                     try {
                         for (let i = 0; i < bytes.length; i += 256) {
                             await writer.write(bytes.slice(i, i + 256));
@@ -837,22 +1167,26 @@
                     } finally { writer.releaseLock(); }
                     return;
                 }
-                const canAck = Boolean(btChar.properties.write);
-                const chunk = canAck ? 40 : 20;
-                const delay = canAck ? 12 : 30;
+                const ch = window.__sfAdminBtChar;
+                if (!isBleConnected()) throw new Error('Printer belum terhubung.');
+                const canAck = Boolean(ch.properties.write);
+                const chunk = canAck ? (isIOS() ? 20 : 40) : 20;
+                const delay = canAck ? (isIOS() ? 18 : 12) : 32;
                 for (let i = 0; i < bytes.length; i += chunk) {
                     const slice = bytes.slice(i, i + chunk);
                     if (canAck) {
-                        if (typeof btChar.writeValueWithResponse === 'function') await btChar.writeValueWithResponse(slice);
-                        else await btChar.writeValue(slice);
+                        if (typeof ch.writeValueWithResponse === 'function') await ch.writeValueWithResponse(slice);
+                        else await ch.writeValue(slice);
+                    } else if (typeof ch.writeValueWithoutResponse === 'function') {
+                        await ch.writeValueWithoutResponse(slice);
                     } else {
-                        await btChar.writeValueWithoutResponse(slice);
+                        await ch.writeValue(slice);
                     }
                     await new Promise((r) => setTimeout(r, delay));
                 }
             }
 
-            async function sendEscPos(mode) {
+            async function sendEscPos() {
                 if (!currentData) return;
                 const top = [0x1B, 0x40, 0x1B, 0x61, 0x01];
                 const logo = await imageToRaster(LOGO_URL, 288);
@@ -868,22 +1202,109 @@
                 top.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x22, ...encodeAscii((currentData.queue || '-') + '\n'));
                 top.push(0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00, ...encodeAscii('--------------------------------\n'));
 
-                await writeToPrinter(new Uint8Array(top), mode);
+                await writeBytes(new Uint8Array(top));
                 await new Promise((r) => setTimeout(r, 450));
 
                 const bottom = [
                     0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01,
                     ...encodeAscii('Scan QR untuk Soft File\n\n'),
                     0x1B, 0x45, 0x00,
-                    ...qrBytes(currentData.gallery || ''),
+                ];
+
+                if (isQrRaster()) {
+                    const qrImg = document.getElementById('sf-admin-r-qr');
+                    const qrR = qrImg ? await imageToRaster(qrImg.src, 200) : [];
+                    if (qrR.length) bottom.push(...qrR, ...encodeAscii('\n'));
+                    else bottom.push(...qrBytes(currentData.gallery || ''));
+                } else {
+                    bottom.push(...qrBytes(currentData.gallery || ''));
+                }
+
+                bottom.push(
                     0x1B, 0x45, 0x01,
                     ...encodeAscii('\n' + (currentData.barcode || '') + '\n'),
                     0x1B, 0x45, 0x00,
                     ...encodeAscii('--------------------------------\n'),
                     ...encodeAscii('Terima kasih sudah foto bareng!\n@snapfunstudio\n\n\n\n'),
-                ];
-                await writeToPrinter(new Uint8Array(bottom), mode);
+                );
+                await writeBytes(new Uint8Array(bottom));
             }
+
+            window.sfOpenAdminBtModal = function () {
+                document.getElementById('sf-admin-bt-modal').style.display = 'flex';
+                updateUi();
+            };
+            window.sfCloseAdminBtModal = function () {
+                document.getElementById('sf-admin-bt-modal').style.display = 'none';
+            };
+            window.sfAdminToggleBtEnabled = function (checked) {
+                try { localStorage.setItem('sf_bt_enabled', checked ? '1' : '0'); } catch (e) {}
+                if (!checked && isConnected()) window.sfAdminDisconnectPrinter();
+                updateUi();
+            };
+            window.sfAdminToggleQrRaster = function (checked) {
+                try { localStorage.setItem('sf_bt_qrraster', checked ? '1' : '0'); } catch (e) {}
+            };
+            window.sfAdminConnectBluetooth = async function () {
+                if (!navigator.bluetooth) {
+                    setModalMsg(isIOS() ? 'Di iOS gunakan browser Bluefy untuk Bluetooth langsung.' : 'Browser tidak mendukung Web Bluetooth. Gunakan Chrome/Edge atau COM / USB.', true);
+                    return false;
+                }
+                try {
+                    setModalMsg('Mencari printer Bluetooth (RPP02N)...', false);
+                    const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES });
+                    return await attachBleDevice(device, false);
+                } catch (err) {
+                    setModalMsg(err?.name === 'NotFoundError' ? 'Pemilihan printer dibatalkan.' : ('Gagal menghubungkan: ' + (err?.message || err)), true);
+                    return false;
+                }
+            };
+            window.sfAdminConnectSerial = async function () {
+                if (!navigator.serial) {
+                    setModalMsg('Web Serial hanya tersedia di Chrome / Edge desktop.', true);
+                    return false;
+                }
+                try {
+                    setModalMsg('Pilih port COM Bluetooth (RPP02N) atau USB...', false);
+                    const port = await navigator.serial.requestPort();
+                    return await attachSerialPort(port, false);
+                } catch (err) {
+                    setModalMsg(err?.name === 'NotFoundError' ? 'Pemilihan port dibatalkan.' : ('Gagal membuka port: ' + (err?.message || err)), true);
+                    return false;
+                }
+            };
+            window.sfAdminDisconnectPrinter = async function () {
+                window.__sfAdminBtManualDisconnect = true;
+                try {
+                    localStorage.removeItem('sf_bt_last_type');
+                    localStorage.removeItem('sf_bt_last_id');
+                    localStorage.removeItem('sf_bt_last_name');
+                } catch (e) {}
+                try { if (window.__sfAdminBtDevice?.gatt?.connected) window.__sfAdminBtDevice.gatt.disconnect(); } catch (e) {}
+                try { if (window.__sfAdminSerialPort) await window.__sfAdminSerialPort.close(); } catch (e) {}
+                window.__sfAdminBtChar = null;
+                window.__sfAdminSerialPort = null;
+                updateUi();
+                setModalMsg('Koneksi printer diputuskan.', false);
+            };
+            window.sfAdminTestPrint = async function () {
+                if (!isConnected()) {
+                    const ok = navigator.bluetooth ? await window.sfAdminConnectBluetooth() : (navigator.serial ? await window.sfAdminConnectSerial() : false);
+                    if (!ok) return;
+                }
+                try {
+                    setModalMsg('Mengirim test print ke 58mm...', false);
+                    const buf = [0x1B, 0x40, 0x1B, 0x61, 0x01];
+                    const logo = await imageToRaster(LOGO_URL, 288);
+                    if (logo.length) buf.push(...logo, ...encodeAscii('\n'));
+                    else buf.push(0x1B, 0x45, 0x01, ...encodeAscii('SNAPFUN BOOTH\n'), 0x1B, 0x45, 0x00);
+                    buf.push(...encodeAscii('--------------------------------\nTEST PRINT 58MM BERHASIL!\nRPP02N Siap Digunakan\n--------------------------------\n\n\n\n'));
+                    await writeBytes(new Uint8Array(buf));
+                    setModalMsg('Test print berhasil dikirim!', false);
+                } catch (err) {
+                    setModalMsg('Gagal test print: ' + (err?.message || err), true);
+                }
+            };
 
             window.sfOpenAdminReceipt = function (dataset) {
                 currentData = {
@@ -901,15 +1322,12 @@
                 document.getElementById('sf-admin-r-qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=' + encodeURIComponent(currentData.gallery);
                 const fb = document.getElementById('sf-admin-r-feedback');
                 if (fb) fb.style.display = 'none';
-                const serialBtn = document.getElementById('sf-admin-serial-btn');
-                if (serialBtn) serialBtn.style.display = navigator.serial ? 'inline-block' : 'none';
+                updateUi();
                 document.getElementById('sf-admin-receipt-modal').style.display = 'flex';
             };
-
             window.sfCloseAdminReceipt = function () {
                 document.getElementById('sf-admin-receipt-modal').style.display = 'none';
             };
-
             window.sfAdminPrintBrowser = function () {
                 const qr = document.getElementById('sf-admin-r-qr');
                 if (qr && !qr.complete) {
@@ -919,56 +1337,50 @@
                 }
                 window.print();
             };
-
-            window.sfAdminPrintBt = async function () {
-                if (!navigator.bluetooth) {
-                    setFeedback('Browser tidak mendukung Web Bluetooth. Gunakan Chrome/Edge atau tombol Print Struk.', true);
+            window.sfAdminSmartPrint = async function () {
+                if (!isEnabled() || (!navigator.bluetooth && !navigator.serial)) {
+                    window.sfAdminPrintBrowser();
                     return;
                 }
-                try {
-                    if (!btDevice || !btDevice.gatt || !btDevice.gatt.connected || !btChar) {
-                        setFeedback('Memilih printer Bluetooth...', false);
-                        btDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES });
-                        const server = await btDevice.gatt.connect();
-                        const services = await server.getPrimaryServices();
-                        btChar = null;
-                        for (const svc of services) {
-                            try {
-                                const chars = await svc.getCharacteristics();
-                                for (const ch of chars) {
-                                    if (ch.properties.write || ch.properties.writeWithoutResponse) { btChar = ch; break; }
-                                }
-                                if (btChar) break;
-                            } catch (e) {}
-                        }
-                        if (!btChar) { setFeedback('Karakteristik printer BLE tidak ditemukan.', true); return; }
+                if (window.__sfAdminBtPrinting) return;
+                if (!isConnected()) {
+                    const ok = navigator.bluetooth ? await window.sfAdminConnectBluetooth() : (navigator.serial ? await window.sfAdminConnectSerial() : false);
+                    if (!ok) {
+                        setFeedback('Printer belum terhubung. Klik "Atur Printer" atau ikon gerigi di pojok kanan bawah.', true);
+                        return;
                     }
-                    setFeedback('Mencetak ke ' + (btDevice.name || 'Printer Bluetooth') + '...', false);
-                    await sendEscPos('bt');
-                    setFeedback('Struk berhasil dicetak via Bluetooth!', false);
+                }
+                window.__sfAdminBtPrinting = true;
+                setFeedback('Mencetak ke ' + getPrinterName() + '...', false);
+                try {
+                    await sendEscPos();
+                    setFeedback('Struk berhasil dicetak ke ' + getPrinterName() + '!', false);
                 } catch (err) {
-                    setFeedback('Gagal Bluetooth: ' + (err?.message || err), true);
+                    setFeedback('Gagal mencetak: ' + (err?.message || err), true);
+                } finally {
+                    window.__sfAdminBtPrinting = false;
                 }
             };
-
             window.sfAdminPrintSerial = async function () {
-                if (!navigator.serial) {
-                    setFeedback('Web Serial hanya tersedia di Chrome/Edge desktop.', true);
-                    return;
+                if (!isSerialConnected()) {
+                    const ok = await window.sfAdminConnectSerial();
+                    if (!ok) return;
                 }
+                if (window.__sfAdminBtPrinting) return;
+                window.__sfAdminBtPrinting = true;
+                setFeedback('Mencetak ke port COM / USB...', false);
                 try {
-                    if (!serialPort || !serialPort.writable) {
-                        setFeedback('Memilih port COM / USB...', false);
-                        serialPort = await navigator.serial.requestPort();
-                        await serialPort.open({ baudRate: 9600 });
-                    }
-                    setFeedback('Mencetak ke port COM / USB...', false);
-                    await sendEscPos('serial');
+                    await sendEscPos();
                     setFeedback('Struk berhasil dicetak via COM / USB!', false);
                 } catch (err) {
                     setFeedback('Gagal COM / USB: ' + (err?.message || err), true);
+                } finally {
+                    window.__sfAdminBtPrinting = false;
                 }
             };
+
+            updateUi();
+            autoReconnect();
         })();
     </script>
 </x-filament-panels::page>
