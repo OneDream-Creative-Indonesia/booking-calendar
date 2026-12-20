@@ -41,6 +41,29 @@ class ListTicketings extends Page
         return Event::with('ticketings')->orderBy('tanggal_event', 'desc')->get();
     }
 
+    public function getAlbumsMapProperty(): array
+    {
+        try {
+            if (!Schema::hasTable('albums')) {
+                return [];
+            }
+
+            $map = [];
+            $rows = DB::table('albums')->get(['id', 'group_name', 'name']);
+            foreach ($rows as $row) {
+                $group = trim((string) ($row->group_name ?? ''));
+                $name = trim((string) ($row->name ?? ''));
+                if ($group !== '' && $name !== '') {
+                    $map[$group . '||' . mb_strtolower($name, 'UTF-8')] = (string) $row->id;
+                }
+            }
+
+            return $map;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
     public function getTicketsWithoutEventProperty()
     {
         return Ticketing::whereNull('event_id')->orderBy('created_at', 'desc')->get();

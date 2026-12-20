@@ -3,7 +3,43 @@
     $canUpdateTicket = auth()->user()?->can('update_ticketing');
     $canDeleteTicket = auth()->user()?->can('delete_ticketing');
     $isSuperAdmin = auth()->user()?->hasRole('super_admin') ?? false;
+    $albumsMap = $this->albumsMap;
+    $snapLinkBase = rtrim(config('services.snaplink.url') ?: 'https://send.snapfunstudio.id', '/');
+    $receiptLogoUrl = asset('img/logo/snapfun-booth-receipt.png');
 @endphp
+
+    <style>
+        @media print {
+            @page {
+                size: 58mm auto;
+                margin: 0;
+            }
+            body * {
+                visibility: hidden !important;
+            }
+            #sf-admin-receipt-print-area,
+            #sf-admin-receipt-print-area * {
+                visibility: visible !important;
+            }
+            #sf-admin-receipt-print-area {
+                position: fixed !important;
+                left: 50% !important;
+                top: 0 !important;
+                transform: translateX(-50%) !important;
+                width: 48mm !important;
+                max-width: 48mm !important;
+                padding: 1.5mm 1mm !important;
+                margin: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
 
     <!-- Tombol Bulk Delete -->
     @if($canDeleteTicket && count($selectedTickets) > 0)
@@ -467,8 +503,44 @@
                                 </td>
                                 
                                 <!-- KOLOM AKSI (ICON BUTTONS BERWARNA) -->
+                                @php
+                                    $rawEventDate = $event->getRawOriginal('tanggal_event') ?: ($event->tanggal_event ? \Carbon\Carbon::parse($event->tanggal_event)->format('Y-m-d') : '');
+                                    $albumGroupKey = trim($event->nama_event . ' - ' . $rawEventDate);
+                                    $qNum = (int) preg_replace('/\D+/', '', (string) ($ticket->queue_number ?? '0'));
+                                    $qPad = str_pad((string) $qNum, 2, '0', STR_PAD_LEFT);
+                                    $albumNameKey = mb_strtolower(trim($qPad . ' ' . $formattedNama), 'UTF-8');
+                                    $albumNameRawKey = mb_strtolower(trim($qPad . ' ' . ($ticket->nama ?? '')), 'UTF-8');
+                                    $ticketAlbumId = $albumsMap[$albumGroupKey . '||' . $albumNameKey]
+                                        ?? $albumsMap[$albumGroupKey . '||' . $albumNameRawKey]
+                                        ?? '';
+                                    $ticketGalleryUrl = $ticketAlbumId !== ''
+                                        ? ($snapLinkBase . '/gallery/' . $ticketAlbumId)
+                                        : url('/photobooth');
+                                    $ticketBarcode = $ticketAlbumId !== ''
+                                        ? strtoupper($ticketAlbumId)
+                                        : strtoupper((string) ($ticket->queue_number ?: 'SNAPFUN'));
+                                @endphp
                                 <td class="p-3 text-center">
                                     <div class="flex items-center justify-center gap-1.5">
+                                        <!-- ICON PRINT STRUK -->
+                                        <button
+                                            type="button"
+                                            title="Print Struk"
+                                            style="color: #0f766e;"
+                                            data-event="{{ $event->nama_event }}"
+                                            data-nama="{{ $formattedNama }}"
+                                            data-cetak="{{ (int) ($ticket->cetak ?? 0) }}"
+                                            data-queue="{{ $ticket->queue_number }}"
+                                            data-barcode="{{ $ticketBarcode }}"
+                                            data-gallery="{{ $ticketGalleryUrl }}"
+                                            x-on:click="window.sfOpenAdminReceipt($el.dataset)"
+                                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition cursor-pointer"
+                                        >
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/>
+                                            </svg>
+                                        </button>
+
                                         <!-- ICON PANGGIL ANTREAN -->
                                         <div x-data="{ status: '{{ $ticket->status }}' }">
                                             <button
@@ -584,4 +656,319 @@
     @endforeach
 
     <x-filament-actions::modals />
+
+    <!-- MODAL PRINT STRUK DARI LIST REGISTRASI -->
+    <div
+        wire:ignore
+        id="sf-admin-receipt-modal"
+        onclick="if(event.target === this) window.sfCloseAdminReceipt()"
+        style="display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,0.6);align-items:center;justify-content:center;padding:16px;"
+    >
+        <div style="background:#ffffff;color:#111827;width:100%;max-width:360px;max-height:92vh;overflow-y:auto;border-radius:16px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <div style="font-size:15px;font-weight:800;">Print Struk Antrean</div>
+                <button type="button" onclick="window.sfCloseAdminReceipt()" style="border:0;background:#f3f4f6;color:#374151;width:28px;height:28px;border-radius:8px;font-weight:800;cursor:pointer;">✕</button>
+            </div>
+
+            <!-- PREVIEW STRUK 58MM -->
+            <div
+                id="sf-admin-receipt-print-area"
+                style="font-family:'Courier New',Courier,monospace;color:#000000;background:#ffffff;width:100%;max-width:270px;margin:0 auto;padding:12px 10px;border:1px dashed #9ca3af;border-radius:10px;text-align:center;box-sizing:border-box;"
+            >
+                <div style="display:flex;justify-content:center;margin-bottom:4px;">
+                    <img
+                        id="sf-admin-r-logo"
+                        src="{{ $receiptLogoUrl }}"
+                        alt="SnapFun Booth"
+                        style="width:155px;max-width:85%;height:auto;display:block;object-fit:contain;"
+                    >
+                </div>
+                <div id="sf-admin-r-event" style="font-size:11px;font-weight:700;margin-top:2px;"></div>
+                <div id="sf-admin-r-sub" style="font-size:11px;font-weight:700;margin-top:2px;"></div>
+
+                <hr style="border:0;border-top:1px dashed #111111;margin:8px 0;">
+
+                <div style="font-size:10px;font-weight:700;letter-spacing:1px;">NOMOR ANTREAN</div>
+                <div id="sf-admin-r-queue" style="font-size:28px;font-weight:900;letter-spacing:2px;line-height:1.1;margin:2px 0 4px 0;"></div>
+
+                <hr style="border:0;border-top:1px dashed #111111;margin:8px 0;">
+
+                <div style="font-size:11px;font-weight:800;margin-bottom:4px;">Scan QR untuk Soft File</div>
+                <div style="display:flex;justify-content:center;margin:4px 0;">
+                    <img
+                        id="sf-admin-r-qr"
+                        src=""
+                        alt="QR Code"
+                        style="width:150px;height:150px;object-fit:contain;display:block;"
+                    >
+                </div>
+                <div id="sf-admin-r-barcode" style="font-size:11px;font-weight:900;letter-spacing:2px;margin-top:2px;"></div>
+
+                <hr style="border:0;border-top:1px dashed #111111;margin:8px 0;">
+                <div style="font-size:10px;font-weight:700;">Terima kasih sudah foto bareng!</div>
+                <div style="font-size:10px;">@snapfunstudio</div>
+            </div>
+
+            <div id="sf-admin-r-feedback" style="display:none;font-size:11px;font-weight:700;padding:7px 10px;border-radius:8px;margin-top:10px;text-align:center;"></div>
+
+            <!-- TOMBOL AKSI PRINT -->
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+                <button
+                    type="button"
+                    onclick="window.sfAdminPrintBrowser()"
+                    style="width:100%;background:#111827;color:#ffffff;border:0;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer;"
+                >
+                    Print Struk (Browser / Thermal)
+                </button>
+                <div style="display:flex;gap:8px;">
+                    <button
+                        type="button"
+                        onclick="window.sfAdminPrintBt()"
+                        style="flex:1;background:#1759CA;color:#ffffff;border:0;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:700;cursor:pointer;"
+                    >
+                        Bluetooth (58mm)
+                    </button>
+                    <button
+                        type="button"
+                        id="sf-admin-serial-btn"
+                        onclick="window.sfAdminPrintSerial()"
+                        style="flex:1;background:#0f766e;color:#ffffff;border:0;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:700;cursor:pointer;"
+                    >
+                        COM / USB
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const LOGO_URL = @json($receiptLogoUrl);
+            const BT_SERVICES = [
+                '000018f0-0000-1000-8000-00805f9b34fb',
+                'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+                '0000ffe0-0000-1000-8000-00805f9b34fb',
+                '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+                '0000ff00-0000-1000-8000-00805f9b34fb',
+                '0000ae30-0000-1000-8000-00805f9b34fb',
+            ];
+            let currentData = null;
+            let btDevice = null;
+            let btChar = null;
+            let serialPort = null;
+
+            function setFeedback(msg, isError) {
+                const el = document.getElementById('sf-admin-r-feedback');
+                if (!el) return;
+                el.textContent = msg;
+                el.style.display = 'block';
+                el.style.background = isError ? '#fef2f2' : '#f0fdf4';
+                el.style.color = isError ? '#b91c1c' : '#15803d';
+                el.style.border = isError ? '1px solid #fecaca' : '1px solid #bbf7d0';
+            }
+
+            function encodeAscii(str) {
+                const clean = String(str || '').replace(/[^\x20-\x7E\n]/g, ' ');
+                const arr = [];
+                for (let i = 0; i < clean.length; i++) arr.push(clean.charCodeAt(i));
+                return arr;
+            }
+
+            function qrBytes(dataStr) {
+                const data = encodeAscii(dataStr);
+                const storeLen = data.length + 3;
+                return [
+                    0x1B, 0x61, 0x01,
+                    0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00,
+                    0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x05,
+                    0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x30,
+                    0x1D, 0x28, 0x6B, storeLen & 0xff, (storeLen >> 8) & 0xff, 0x31, 0x50, 0x30, ...data,
+                    0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30,
+                ];
+            }
+
+            function imageToRaster(url, maxWidth) {
+                return new Promise((resolve) => {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.onload = () => {
+                        try {
+                            const targetW = Math.min(maxWidth, img.width);
+                            const width = Math.floor(targetW / 8) * 8 || 8;
+                            const drawH = Math.max(8, Math.round(img.height * (width / img.width)));
+                            const height = drawH + 4;
+                            const canvas = document.createElement('canvas');
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, width, height);
+                            ctx.drawImage(img, 0, 0, width, drawH);
+                            const data = ctx.getImageData(0, 0, width, height).data;
+                            const bytesPerRow = width / 8;
+                            const out = [0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff];
+                            for (let y = 0; y < height; y++) {
+                                for (let bx = 0; bx < bytesPerRow; bx++) {
+                                    let b = 0;
+                                    for (let bit = 0; bit < 8; bit++) {
+                                        const idx = (y * width + bx * 8 + bit) * 4;
+                                        const gray = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+                                        if (gray < 128) b |= (0x80 >> bit);
+                                    }
+                                    out.push(b);
+                                }
+                            }
+                            resolve(out);
+                        } catch (e) { resolve([]); }
+                    };
+                    img.onerror = () => resolve([]);
+                    img.src = url;
+                });
+            }
+
+            async function writeToPrinter(bytes, mode) {
+                if (mode === 'serial') {
+                    const writer = serialPort.writable.getWriter();
+                    try {
+                        for (let i = 0; i < bytes.length; i += 256) {
+                            await writer.write(bytes.slice(i, i + 256));
+                            await new Promise((r) => setTimeout(r, 8));
+                        }
+                    } finally { writer.releaseLock(); }
+                    return;
+                }
+                const canAck = Boolean(btChar.properties.write);
+                const chunk = canAck ? 40 : 20;
+                const delay = canAck ? 12 : 30;
+                for (let i = 0; i < bytes.length; i += chunk) {
+                    const slice = bytes.slice(i, i + chunk);
+                    if (canAck) {
+                        if (typeof btChar.writeValueWithResponse === 'function') await btChar.writeValueWithResponse(slice);
+                        else await btChar.writeValue(slice);
+                    } else {
+                        await btChar.writeValueWithoutResponse(slice);
+                    }
+                    await new Promise((r) => setTimeout(r, delay));
+                }
+            }
+
+            async function sendEscPos(mode) {
+                if (!currentData) return;
+                const top = [0x1B, 0x40, 0x1B, 0x61, 0x01];
+                const logo = await imageToRaster(LOGO_URL, 288);
+                if (logo.length) {
+                    top.push(...logo, ...encodeAscii('\n'));
+                } else {
+                    top.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01, ...encodeAscii('SNAPFUN BOOTH\n'), 0x1D, 0x21, 0x00);
+                }
+                top.push(0x1B, 0x45, 0x01, ...encodeAscii((currentData.event || 'Snap Fun') + '\n'), 0x1B, 0x45, 0x00);
+                top.push(...encodeAscii((currentData.nama ? currentData.nama + ' | ' : '') + (currentData.cetak || '0') + ' Cetak\n'));
+                top.push(...encodeAscii('--------------------------------\n'));
+                top.push(...encodeAscii('NOMOR ANTREAN\n'));
+                top.push(0x1B, 0x45, 0x01, 0x1D, 0x21, 0x22, ...encodeAscii((currentData.queue || '-') + '\n'));
+                top.push(0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00, ...encodeAscii('--------------------------------\n'));
+
+                await writeToPrinter(new Uint8Array(top), mode);
+                await new Promise((r) => setTimeout(r, 450));
+
+                const bottom = [
+                    0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01,
+                    ...encodeAscii('Scan QR untuk Soft File\n\n'),
+                    0x1B, 0x45, 0x00,
+                    ...qrBytes(currentData.gallery || ''),
+                    0x1B, 0x45, 0x01,
+                    ...encodeAscii('\n' + (currentData.barcode || '') + '\n'),
+                    0x1B, 0x45, 0x00,
+                    ...encodeAscii('--------------------------------\n'),
+                    ...encodeAscii('Terima kasih sudah foto bareng!\n@snapfunstudio\n\n\n\n'),
+                ];
+                await writeToPrinter(new Uint8Array(bottom), mode);
+            }
+
+            window.sfOpenAdminReceipt = function (dataset) {
+                currentData = {
+                    event: dataset.event || '',
+                    nama: dataset.nama || '',
+                    cetak: dataset.cetak || '0',
+                    queue: dataset.queue || '-',
+                    barcode: dataset.barcode || '',
+                    gallery: dataset.gallery || '',
+                };
+                document.getElementById('sf-admin-r-event').textContent = currentData.event;
+                document.getElementById('sf-admin-r-sub').textContent = (currentData.nama ? currentData.nama + ' • ' : '') + currentData.cetak + ' Cetak';
+                document.getElementById('sf-admin-r-queue').textContent = currentData.queue;
+                document.getElementById('sf-admin-r-barcode').textContent = currentData.barcode;
+                document.getElementById('sf-admin-r-qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=' + encodeURIComponent(currentData.gallery);
+                const fb = document.getElementById('sf-admin-r-feedback');
+                if (fb) fb.style.display = 'none';
+                const serialBtn = document.getElementById('sf-admin-serial-btn');
+                if (serialBtn) serialBtn.style.display = navigator.serial ? 'inline-block' : 'none';
+                document.getElementById('sf-admin-receipt-modal').style.display = 'flex';
+            };
+
+            window.sfCloseAdminReceipt = function () {
+                document.getElementById('sf-admin-receipt-modal').style.display = 'none';
+            };
+
+            window.sfAdminPrintBrowser = function () {
+                const qr = document.getElementById('sf-admin-r-qr');
+                if (qr && !qr.complete) {
+                    qr.onload = () => window.print();
+                    qr.onerror = () => window.print();
+                    return;
+                }
+                window.print();
+            };
+
+            window.sfAdminPrintBt = async function () {
+                if (!navigator.bluetooth) {
+                    setFeedback('Browser tidak mendukung Web Bluetooth. Gunakan Chrome/Edge atau tombol Print Struk.', true);
+                    return;
+                }
+                try {
+                    if (!btDevice || !btDevice.gatt || !btDevice.gatt.connected || !btChar) {
+                        setFeedback('Memilih printer Bluetooth...', false);
+                        btDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SERVICES });
+                        const server = await btDevice.gatt.connect();
+                        const services = await server.getPrimaryServices();
+                        btChar = null;
+                        for (const svc of services) {
+                            try {
+                                const chars = await svc.getCharacteristics();
+                                for (const ch of chars) {
+                                    if (ch.properties.write || ch.properties.writeWithoutResponse) { btChar = ch; break; }
+                                }
+                                if (btChar) break;
+                            } catch (e) {}
+                        }
+                        if (!btChar) { setFeedback('Karakteristik printer BLE tidak ditemukan.', true); return; }
+                    }
+                    setFeedback('Mencetak ke ' + (btDevice.name || 'Printer Bluetooth') + '...', false);
+                    await sendEscPos('bt');
+                    setFeedback('Struk berhasil dicetak via Bluetooth!', false);
+                } catch (err) {
+                    setFeedback('Gagal Bluetooth: ' + (err?.message || err), true);
+                }
+            };
+
+            window.sfAdminPrintSerial = async function () {
+                if (!navigator.serial) {
+                    setFeedback('Web Serial hanya tersedia di Chrome/Edge desktop.', true);
+                    return;
+                }
+                try {
+                    if (!serialPort || !serialPort.writable) {
+                        setFeedback('Memilih port COM / USB...', false);
+                        serialPort = await navigator.serial.requestPort();
+                        await serialPort.open({ baudRate: 9600 });
+                    }
+                    setFeedback('Mencetak ke port COM / USB...', false);
+                    await sendEscPos('serial');
+                    setFeedback('Struk berhasil dicetak via COM / USB!', false);
+                } catch (err) {
+                    setFeedback('Gagal COM / USB: ' + (err?.message || err), true);
+                }
+            };
+        })();
+    </script>
 </x-filament-panels::page>
