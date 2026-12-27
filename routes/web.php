@@ -92,6 +92,8 @@ Route::get('/api/frames', [FrameController::class, 'index']);
 Route::get('/ticketing/export', [TickettingReport::class, 'exportCsv'])->name('ticketings_reports.export');
 
 Route::get('/photobooth', \App\Livewire\TicketingForms::class)->name('ticketing-forms');
+Route::get('/api/photobooth/offline-bootstrap', [\App\Http\Controllers\PhotoboothOfflineController::class, 'bootstrap'])->name('photobooth.offline.bootstrap');
+Route::post('/api/photobooth/sync', [\App\Http\Controllers\PhotoboothOfflineController::class, 'sync'])->name('photobooth.offline.sync');
 
 Route::get('/edit', function() {
      return view('edit');

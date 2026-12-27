@@ -394,6 +394,11 @@ class TicketingForms extends Component implements HasForms
         }
     }
 
+    public static function createDriveFolderPublic($folderName, $parentFolderId)
+    {
+        return self::createDriveFolderStatic($folderName, $parentFolderId);
+    }
+
     private static function createDriveFolderStatic($folderName, $parentFolderId)
     {
         try {

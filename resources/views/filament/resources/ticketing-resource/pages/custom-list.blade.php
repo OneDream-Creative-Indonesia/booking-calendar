@@ -41,6 +41,55 @@
         }
     </style>
 
+    <!-- SCRIPT OFFLINE-FIRST (LOCAL QR GENERATOR + SYNC QUEUE) -->
+    <script src="{{ asset('js/sf-qrcode.js') }}"></script>
+    <script src="{{ asset('js/sf-offline-store.js') }}"></script>
+
+    <!-- STATUS ONLINE / OFFLINE & ANTREAN PENDING SYNC -->
+    <div wire:ignore class="mb-4 space-y-3">
+        <div id="sf-admin-offline-bar" class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold" style="background:#f0fdf4;border-color:#bbf7d0;color:#15803d;">
+            <div class="inline-flex items-center gap-2">
+                <span id="sf-admin-net-dot" style="width:9px;height:9px;border-radius:999px;background:#22c55e;display:inline-block;"></span>
+                <span id="sf-admin-net-text">Online</span>
+                <span id="sf-admin-pending-badge" style="display:none;background:#f59e0b;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;"></span>
+            </div>
+            <button
+                type="button"
+                id="sf-admin-sync-btn"
+                onclick="window.sfAdminSyncOffline()"
+                style="display:none;background:#1759CA;color:#fff;border:0;border-radius:8px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;"
+            >
+                Sync Sekarang
+            </button>
+        </div>
+
+        <!-- TABEL DATA REGISTRASI OFFLINE (BELUM TERUPLOAD KE SERVER) -->
+        <div id="sf-admin-offline-list-card" class="bg-white dark:bg-gray-900 rounded-xl border border-amber-300 shadow-sm overflow-hidden" style="display:none;">
+            <div class="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                    Antrean Offline (Menunggu Upload ke Server)
+                </span>
+                <span id="sf-admin-offline-count-label" class="text-xs font-bold text-amber-700 dark:text-amber-400"></span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-white/10 text-gray-500 font-semibold text-xs">
+                        <tr>
+                            <th class="p-3">Nama</th>
+                            <th class="p-3 text-center">Antrian</th>
+                            <th class="p-3 text-center">Orang</th>
+                            <th class="p-3 text-center">Cetak</th>
+                            <th class="p-3 text-center">Kode QR</th>
+                            <th class="p-3 text-center">Status</th>
+                            <th class="p-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sf-admin-offline-tbody" class="divide-y divide-gray-200 dark:divide-white/10"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <!-- Tombol Bulk Delete -->
     @if($canDeleteTicket && count($selectedTickets) > 0)
         <div class="p-4 bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-950/5 dark:ring-white/10 rounded-xl flex items-center justify-between mb-4">
@@ -1319,7 +1368,10 @@
                 document.getElementById('sf-admin-r-sub').textContent = (currentData.nama ? currentData.nama + ' • ' : '') + currentData.cetak + ' Cetak';
                 document.getElementById('sf-admin-r-queue').textContent = currentData.queue;
                 document.getElementById('sf-admin-r-barcode').textContent = currentData.barcode;
-                document.getElementById('sf-admin-r-qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=' + encodeURIComponent(currentData.gallery);
+                const localQr = (window.sfOffline && typeof window.sfOffline.makeQrDataUrl === 'function')
+                    ? window.sfOffline.makeQrDataUrl(currentData.gallery, 240)
+                    : '';
+                document.getElementById('sf-admin-r-qr').src = localQr || ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=' + encodeURIComponent(currentData.gallery));
                 const fb = document.getElementById('sf-admin-r-feedback');
                 if (fb) fb.style.display = 'none';
                 updateUi();
@@ -1379,6 +1431,148 @@
                 }
             };
 
+            // =================================================================
+            // OFFLINE-FIRST STATUS, LOCAL QUEUE TABLE & AUTO-SYNC
+            // =================================================================
+            function escapeHtml(s) {
+                return String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+            }
+
+            function renderOfflineAdminUi() {
+                if (!window.sfOffline) return;
+                const bar = document.getElementById('sf-admin-offline-bar');
+                const dot = document.getElementById('sf-admin-net-dot');
+                const txt = document.getElementById('sf-admin-net-text');
+                const badge = document.getElementById('sf-admin-pending-badge');
+                const btn = document.getElementById('sf-admin-sync-btn');
+                const card = document.getElementById('sf-admin-offline-list-card');
+                const tbody = document.getElementById('sf-admin-offline-tbody');
+                const countLbl = document.getElementById('sf-admin-offline-count-label');
+
+                const online = navigator.onLine;
+                const queue = window.sfOffline.getQueue();
+
+                if (bar) {
+                    if (online) {
+                        bar.style.background = queue.length > 0 ? '#fffbeb' : '#f0fdf4';
+                        bar.style.borderColor = queue.length > 0 ? '#fcd34d' : '#bbf7d0';
+                        bar.style.color = queue.length > 0 ? '#92400e' : '#15803d';
+                        if (dot) dot.style.background = queue.length > 0 ? '#f59e0b' : '#22c55e';
+                        if (txt) txt.textContent = queue.length > 0 ? 'Online — Ada Data Offline Siap Diupload' : 'Online — Semua Data Tersinkronisasi';
+                    } else {
+                        bar.style.background = '#fef2f2';
+                        bar.style.borderColor = '#fecaca';
+                        bar.style.color = '#b91c1c';
+                        if (dot) dot.style.background = '#dc2626';
+                        if (txt) txt.textContent = 'Mode Offline — Menampilkan Antrean Lokal & Print Struk Tetap Aktif';
+                    }
+                }
+                if (badge) {
+                    if (queue.length > 0) {
+                        badge.textContent = queue.length + ' Pending';
+                        badge.style.display = 'inline-block';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                }
+                if (btn) btn.style.display = (online && queue.length > 0) ? 'inline-block' : 'none';
+
+                if (card && tbody) {
+                    if (queue.length === 0) {
+                        card.style.display = 'none';
+                        tbody.innerHTML = '';
+                    } else {
+                        card.style.display = 'block';
+                        if (countLbl) countLbl.textContent = queue.length + ' Data';
+                        tbody.innerHTML = queue.map((rec) => {
+                            const safeUid = escapeHtml(rec.client_uid);
+                            return `
+                                <tr class="hover:bg-amber-50/40 dark:hover:bg-white/5">
+                                    <td class="p-3 font-medium text-gray-800 dark:text-gray-200">${escapeHtml(rec.nama)}</td>
+                                    <td class="p-3 text-center font-bold">${escapeHtml(rec.queue_number)}</td>
+                                    <td class="p-3 text-center">${Number(rec.jumlah || 0)}</td>
+                                    <td class="p-3 text-center">${Number(rec.cetak || 0)}</td>
+                                    <td class="p-3 text-center font-mono font-bold text-xs">${escapeHtml(rec.album_id)}</td>
+                                    <td class="p-3 text-center">
+                                        <span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;">OFFLINE</span>
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                title="Print Struk (Offline)"
+                                                style="color:#0f766e;"
+                                                onclick="window.sfAdminPrintOfflineItem('${safeUid}')"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg hover:bg-gray-100 cursor-pointer"
+                                            >
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/>
+                                                </svg>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                title="Hapus Data Lokal"
+                                                style="color:#dc2626;"
+                                                onclick="if(confirm('Hapus data offline ini?')){ window.sfOffline.removeLocalRecord('${safeUid}'); }"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg hover:bg-gray-100 cursor-pointer"
+                                            >
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+                }
+            }
+
+            window.sfAdminPrintOfflineItem = function (uid) {
+                if (!window.sfOffline) return;
+                const rec = window.sfOffline.getQueue().find((r) => r.client_uid === uid);
+                if (!rec) return;
+                window.sfOpenAdminReceipt({
+                    event: rec.event_name || 'Snap Fun Photobooth',
+                    nama: rec.nama || '',
+                    cetak: String(rec.cetak || 0),
+                    queue: rec.queue_number || '-',
+                    barcode: rec.album_id || '',
+                    gallery: rec.gallery_url || '',
+                });
+            };
+
+            window.sfAdminSyncOffline = async function () {
+                if (!window.sfOffline) return;
+                const btn = document.getElementById('sf-admin-sync-btn');
+                if (btn) { btn.disabled = true; btn.textContent = 'Mengupload...'; }
+                const res = await window.sfOffline.syncNow();
+                if (btn) { btn.disabled = false; btn.textContent = 'Sync Sekarang'; }
+                renderOfflineAdminUi();
+                if (res && res.synced > 0) {
+                    if (window.Livewire && typeof window.Livewire.all === 'function') {
+                        window.Livewire.all().forEach((c) => { try { c.$wire.$refresh(); } catch (e) {} });
+                    }
+                }
+            };
+
+            window.addEventListener('sf-offline-updated', renderOfflineAdminUi);
+            window.addEventListener('sf-offline-synced', (e) => {
+                renderOfflineAdminUi();
+                if (e?.detail?.syncedCount > 0 && window.Livewire && typeof window.Livewire.all === 'function') {
+                    window.Livewire.all().forEach((c) => { try { c.$wire.$refresh(); } catch (err) {} });
+                }
+            });
+
+            if (window.sfOffline) {
+                window.sfOffline.registerServiceWorker();
+                window.sfOffline.refreshBootstrap();
+                if (navigator.onLine && window.sfOffline.getPendingCount() > 0) {
+                    window.sfOffline.syncNow();
+                }
+            }
+            renderOfflineAdminUi();
             updateUi();
             autoReconnect();
         })();

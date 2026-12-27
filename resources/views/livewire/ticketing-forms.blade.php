@@ -1,4 +1,52 @@
 <div class="flex flex-col items-center p-4 text-gray-900 dark:bg-gray-900 dark:text-white">
+    <!-- SCRIPT OFFLINE-FIRST (LOCAL QR GENERATOR + SYNC QUEUE) -->
+    <script src="{{ asset('js/sf-qrcode.js') }}"></script>
+    <script src="{{ asset('js/sf-offline-store.js') }}"></script>
+
+    <!-- INDIKATOR ONLINE / OFFLINE & PENDING SYNC -->
+    <div wire:ignore id="sf-offline-bar" class="sf-no-print w-full max-w-3xl mb-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-bold" style="background:#f0fdf4;border-color:#bbf7d0;color:#15803d;">
+        <div class="inline-flex items-center gap-2">
+            <span id="sf-net-dot" style="width:9px;height:9px;border-radius:999px;background:#22c55e;display:inline-block;"></span>
+            <span id="sf-net-text">Online</span>
+            <span id="sf-pending-badge" style="display:none;background:#f59e0b;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;"></span>
+        </div>
+        <button
+            type="button"
+            id="sf-sync-now-btn"
+            onclick="sfManualSyncOffline()"
+            style="display:none;background:#1759CA;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;"
+        >
+            Sync Sekarang
+        </button>
+    </div>
+
+    <!-- PANEL HASIL REGISTRASI OFFLINE (TAMPIL SAAT SUBMIT TANPA INTERNET) -->
+    <div wire:ignore id="sf-offline-success-panel" class="sf-no-print w-full max-w-lg" style="display:none;flex-direction:column;align-items:center;text-align:center;margin:0 auto 1.5rem auto;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.08);">
+        <div style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;margin-bottom:10px;">
+            TERSIMPAN OFFLINE — AKAN DIUPLOAD SAAT ONLINE
+        </div>
+        <div style="background-color:#CE004F;border-radius:12px;padding:1rem 2.2rem;margin-top:4px;display:inline-block;">
+            <p style="margin:0;font-size:0.8rem;color:#fff;font-weight:600;text-transform:uppercase;">Nomor Antrean Kamu</p>
+            <h2 id="sf-off-queue" style="margin:4px 0 0 0;font-size:2.6rem;font-weight:900;color:#fff;letter-spacing:2px;">SF001</h2>
+        </div>
+
+        <div style="margin-top:14px;padding:12px;border:1px solid #e5e7eb;border-radius:14px;width:100%;max-width:320px;display:flex;flex-direction:column;align-items:center;">
+            <div style="font-size:12px;font-weight:800;color:#374151;margin-bottom:6px;">Scan QR untuk Soft File</div>
+            <img id="sf-off-qr-img" src="" alt="QR Offline" style="width:180px;height:180px;object-fit:contain;display:block;">
+            <div style="font-size:12px;color:#4b5563;margin-top:8px;">ID Folder: <strong id="sf-off-album" style="font-family:monospace;color:#111827;"></strong></div>
+            <div id="sf-off-link" style="font-size:10px;color:#2563eb;word-break:break-all;margin-top:4px;"></div>
+        </div>
+
+        <div style="width:100%;max-width:320px;margin-top:12px;display:flex;flex-direction:column;gap:8px;">
+            <button type="button" onclick="sfPrintOfflineReceipt()" style="background:#111827;color:#fff;border:0;font-weight:800;font-size:14px;padding:12px;border-radius:12px;cursor:pointer;">
+                Print Struk (Offline)
+            </button>
+            <button type="button" onclick="sfResetAfterOffline()" style="background:#fff;color:#1759CA;border:1.5px solid #1759CA;font-weight:800;font-size:13px;padding:10px;border-radius:10px;cursor:pointer;">
+                + Registrasi Pelanggan Baru
+            </button>
+        </div>
+    </div>
+
     <!-- IKON PENGATURAN PRINTER BLUETOOTH (POJOK KANAN ATAS, BISA DINONAKTIFKAN) -->
     <div wire:ignore class="sf-no-print">
         <button
@@ -208,12 +256,12 @@
 
     @if (!$isSuccess)
         <!-- HALAMAN FORM INPUT -->
-        <div class="w-full max-w-3xl p-8 bg-white rounded-lg shadow dark:bg-gray-800 sf-no-print">
+        <div id="sf-reg-form-card" class="w-full max-w-3xl p-8 bg-white rounded-lg shadow dark:bg-gray-800 sf-no-print">
             <h2 class="mb-4 font-bold text-center text-xl sm:text-2xl md:text-3xl">
                 Silahkan Masukan Data Kamu
             </h2>
 
-            <form wire:submit.prevent="submit" class="space-y-6">
+            <form id="sf-reg-form" wire:submit.prevent="submit" class="space-y-6">
                 {{ $this->form }}
 
                 @if ($this->isReceiptActive && $this->isReceiptPhotoActive)
@@ -1460,6 +1508,18 @@
         if (window.__sfResettingForm) {
             return;
         }
+        // Gunakan QR lokal (100% offline-capable) untuk preview struk & halaman sukses
+        const galleryUrl = area.getAttribute('data-gallery') || '';
+        if (galleryUrl && window.sfOffline && typeof window.sfOffline.makeQrDataUrl === 'function') {
+            const qrImg = document.getElementById('sf-receipt-qr-img');
+            if (qrImg && qrImg.dataset.localQr !== galleryUrl) {
+                const localData = window.sfOffline.makeQrDataUrl(galleryUrl, 240);
+                if (localData) {
+                    qrImg.src = localData;
+                    qrImg.dataset.localQr = galleryUrl;
+                }
+            }
+        }
         if (area.getAttribute('data-photo-enabled') === '1') {
             sfSyncPhotoPreviews();
         }
@@ -1515,7 +1575,183 @@
         }
     });
 
+    // =========================================================================
+    // OFFLINE-FIRST REGISTRATION & SYNC HANDLERS
+    // =========================================================================
+    window.__sfLastOfflineRecord = null;
+
+    function sfUpdateOfflineBar() {
+        const bar = document.getElementById('sf-offline-bar');
+        const dot = document.getElementById('sf-net-dot');
+        const txt = document.getElementById('sf-net-text');
+        const badge = document.getElementById('sf-pending-badge');
+        const btn = document.getElementById('sf-sync-now-btn');
+        if (!bar || !window.sfOffline) return;
+
+        const online = navigator.onLine;
+        const pending = window.sfOffline.getPendingCount();
+
+        if (online) {
+            bar.style.background = pending > 0 ? '#fffbeb' : '#f0fdf4';
+            bar.style.borderColor = pending > 0 ? '#fcd34d' : '#bbf7d0';
+            bar.style.color = pending > 0 ? '#92400e' : '#15803d';
+            if (dot) dot.style.background = pending > 0 ? '#f59e0b' : '#22c55e';
+            if (txt) txt.textContent = pending > 0 ? 'Online (Menunggu Upload)' : 'Online';
+        } else {
+            bar.style.background = '#fef2f2';
+            bar.style.borderColor = '#fecaca';
+            bar.style.color = '#b91c1c';
+            if (dot) dot.style.background = '#dc2626';
+            if (txt) txt.textContent = 'Mode Offline — Data Disimpan Lokal';
+        }
+
+        if (badge) {
+            if (pending > 0) {
+                badge.textContent = pending + ' Pending';
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+        if (btn) {
+            btn.style.display = (online && pending > 0) ? 'inline-block' : 'none';
+        }
+    }
+
+    async function sfManualSyncOffline() {
+        if (!window.sfOffline) return;
+        const btn = document.getElementById('sf-sync-now-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Mengupload...'; }
+        const res = await window.sfOffline.syncNow();
+        if (btn) { btn.disabled = false; btn.textContent = 'Sync Sekarang'; }
+        sfUpdateOfflineBar();
+        if (res && res.synced > 0) {
+            alert(res.synced + ' data offline berhasil diupload ke server!');
+        }
+    }
+
+    function sfReadFormInputValue(keyword) {
+        const els = document.querySelectorAll('#sf-reg-form input, #sf-reg-form select');
+        for (const el of els) {
+            const key = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.getAttribute('wire:model') || '') + ' ' + (el.getAttribute('wire:model.live') || '') + ' ' + (el.getAttribute('wire:model.blur') || '')).toLowerCase();
+            if (key.includes(keyword)) {
+                return (el.value || '').trim();
+            }
+        }
+        return '';
+    }
+
+    function sfSaveOfflineFromForm() {
+        if (!window.sfOffline) return;
+        const nama = sfReadFormInputValue('nama');
+        const email = sfReadFormInputValue('email');
+        const telpon = sfReadFormInputValue('telpon');
+        const jumlah = sfReadFormInputValue('jumlah') || '1';
+        const cetak = sfReadFormInputValue('cetak') || '1';
+        const txType = sfReadFormInputValue('transaction_type') || 'tunai';
+        const eventIdRaw = sfReadFormInputValue('event_id');
+        const eventId = eventIdRaw ? parseInt(eventIdRaw, 10) : null;
+
+        if (!nama) {
+            alert('Mohon isi Nama terlebih dahulu.');
+            return;
+        }
+
+        const record = window.sfOffline.addOfflineRegistration({
+            event_id: eventId,
+            nama,
+            email,
+            telpon,
+            jumlah,
+            cetak,
+            transaction_type: txType,
+        });
+        window.__sfLastOfflineRecord = record;
+
+        const qrDataUrl = window.sfOffline.makeQrDataUrl(record.gallery_url, 240);
+        const card = document.getElementById('sf-reg-form-card');
+        const panel = document.getElementById('sf-offline-success-panel');
+        if (card) card.style.display = 'none';
+        if (panel) {
+            document.getElementById('sf-off-queue').textContent = record.queue_number;
+            document.getElementById('sf-off-album').textContent = record.album_id;
+            document.getElementById('sf-off-link').textContent = record.gallery_url;
+            const qrImg = document.getElementById('sf-off-qr-img');
+            if (qrImg && qrDataUrl) qrImg.src = qrDataUrl;
+            panel.style.display = 'flex';
+        }
+        sfUpdateOfflineBar();
+        if (sfIsBtEnabled() && sfIsBtAutoPrint() && sfIsBtConnected()) {
+            setTimeout(() => sfPrintOfflineReceipt(), 300);
+        }
+    }
+
+    async function sfPrintOfflineReceipt() {
+        const rec = window.__sfLastOfflineRecord;
+        if (!rec) return;
+        const photoData = sfGetStoredPhoto();
+
+        // Buat sementara element area agar fungsi sfPrintViaBluetooth() bisa dipakai ulang
+        let temp = document.getElementById('sf-receipt-print-area');
+        let createdTemp = false;
+        if (!temp) {
+            temp = document.createElement('div');
+            temp.id = 'sf-receipt-print-area';
+            temp.style.display = 'none';
+            document.body.appendChild(temp);
+            createdTemp = true;
+        }
+        temp.setAttribute('data-barcode', rec.album_id);
+        temp.setAttribute('data-logo', SF_RECEIPT_LOGO_URL);
+        temp.setAttribute('data-event', rec.event_name || 'Snap Fun Photobooth');
+        temp.setAttribute('data-nama', rec.nama || '');
+        temp.setAttribute('data-cetak', String(rec.cetak || 0));
+        temp.setAttribute('data-queue', rec.queue_number || '');
+        temp.setAttribute('data-gallery', rec.gallery_url || '');
+        temp.setAttribute('data-photo-enabled', photoData ? '1' : '0');
+
+        if (sfIsBtEnabled() && (sfIsBtConnected() || navigator.bluetooth || navigator.serial)) {
+            await sfPrintViaBluetooth();
+        } else {
+            alert('Hubungkan printer Bluetooth / COM terlebih dahulu lewat ikon gerigi pojok kanan atas untuk mencetak saat offline.');
+        }
+
+        if (createdTemp && temp.parentNode) {
+            temp.parentNode.removeChild(temp);
+        }
+    }
+
+    function sfResetAfterOffline() {
+        window.__sfLastOfflineRecord = null;
+        sfSetStoredPhoto('');
+        const panel = document.getElementById('sf-offline-success-panel');
+        const card = document.getElementById('sf-reg-form-card');
+        if (panel) panel.style.display = 'none';
+        if (card) card.style.display = 'block';
+        document.getElementById('sf-reg-form')?.reset();
+    }
+
+    document.addEventListener('submit', (e) => {
+        if (e.target && e.target.id === 'sf-reg-form' && !navigator.onLine) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            sfSaveOfflineFromForm();
+        }
+    }, true);
+
+    window.addEventListener('sf-offline-updated', sfUpdateOfflineBar);
+    window.addEventListener('sf-offline-synced', () => sfUpdateOfflineBar());
+
     document.addEventListener('livewire:initialized', () => {
+        if (window.sfOffline) {
+            window.sfOffline.registerServiceWorker();
+            window.sfOffline.refreshBootstrap();
+            if (navigator.onLine && window.sfOffline.getPendingCount() > 0) {
+                window.sfOffline.syncNow();
+            }
+        }
+        sfUpdateOfflineBar();
         sfUpdateBtUi();
         sfAutoReconnectPrinter();
         // Bersihkan foto lama jika halaman dibuka ulang pada form registrasi baru
