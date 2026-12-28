@@ -10,14 +10,24 @@
             <span id="sf-net-text">Online</span>
             <span id="sf-pending-badge" style="display:none;background:#f59e0b;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;"></span>
         </div>
-        <button
-            type="button"
-            id="sf-sync-now-btn"
-            onclick="sfManualSyncOffline()"
-            style="display:none;background:#1759CA;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;"
-        >
-            Sync Sekarang
-        </button>
+        <div class="inline-flex items-center gap-1.5">
+            <button
+                type="button"
+                id="sf-force-offline-btn"
+                onclick="sfToggleForceOffline()"
+                style="background:#ffffff;color:#374151;border:1px solid #d1d5db;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;"
+            >
+                Mode Offline
+            </button>
+            <button
+                type="button"
+                id="sf-sync-now-btn"
+                onclick="sfManualSyncOffline()"
+                style="display:none;background:#1759CA;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;"
+            >
+                Sync Sekarang
+            </button>
+        </div>
     </div>
 
     <!-- PANEL HASIL REGISTRASI OFFLINE (TAMPIL SAAT SUBMIT TANPA INTERNET) -->
@@ -1580,15 +1590,24 @@
     // =========================================================================
     window.__sfLastOfflineRecord = null;
 
+    function sfToggleForceOffline() {
+        if (!window.sfOffline) return;
+        const next = !window.sfOffline.isForcedOffline();
+        window.sfOffline.setForcedOffline(next);
+        sfUpdateOfflineBar();
+    }
+
     function sfUpdateOfflineBar() {
         const bar = document.getElementById('sf-offline-bar');
         const dot = document.getElementById('sf-net-dot');
         const txt = document.getElementById('sf-net-text');
         const badge = document.getElementById('sf-pending-badge');
         const btn = document.getElementById('sf-sync-now-btn');
+        const forceBtn = document.getElementById('sf-force-offline-btn');
         if (!bar || !window.sfOffline) return;
 
-        const online = navigator.onLine;
+        const forced = window.sfOffline.isForcedOffline();
+        const online = window.sfOffline.isEffectivelyOnline();
         const pending = window.sfOffline.getPendingCount();
 
         if (online) {
@@ -1602,7 +1621,16 @@
             bar.style.borderColor = '#fecaca';
             bar.style.color = '#b91c1c';
             if (dot) dot.style.background = '#dc2626';
-            if (txt) txt.textContent = 'Mode Offline — Data Disimpan Lokal';
+            if (txt) txt.textContent = forced
+                ? 'Mode Offline Aktif (Manual) — Data Disimpan Lokal'
+                : 'Tidak Ada Internet — Data Disimpan Lokal';
+        }
+
+        if (forceBtn) {
+            forceBtn.textContent = forced ? 'Kembali Online' : 'Paksa Offline';
+            forceBtn.style.background = forced ? '#15803d' : '#ffffff';
+            forceBtn.style.color = forced ? '#ffffff' : '#374151';
+            forceBtn.style.borderColor = forced ? '#15803d' : '#d1d5db';
         }
 
         if (badge) {
@@ -1732,11 +1760,29 @@
     }
 
     document.addEventListener('submit', (e) => {
-        if (e.target && e.target.id === 'sf-reg-form' && !navigator.onLine) {
+        if (!e.target || e.target.id !== 'sf-reg-form') return;
+        const online = window.sfOffline ? window.sfOffline.isEffectivelyOnline() : navigator.onLine;
+        if (!online) {
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
             sfSaveOfflineFromForm();
+        } else {
+            // Safeguard untuk kondisi "Wi-Fi nyala tapi tidak ada internet" (lie-fi):
+            // jika dalam 4 detik halaman belum pindah ke sukses, cek server; jika unreachable, simpan lokal otomatis!
+            const submitAt = Date.now();
+            window.__sfLastSubmitAttempt = submitAt;
+            setTimeout(async () => {
+                if (window.__sfLastSubmitAttempt !== submitAt) return;
+                if (document.getElementById('sf-receipt-print-area')) return;
+                if (document.getElementById('sf-offline-success-panel')?.style.display === 'flex') return;
+                if (window.sfOffline) {
+                    const reachable = await window.sfOffline.checkConnectivity(true);
+                    if (!reachable && document.getElementById('sf-reg-form-card')?.style.display !== 'none') {
+                        sfSaveOfflineFromForm();
+                    }
+                }
+            }, 3500);
         }
     }, true);
 

@@ -1449,7 +1449,7 @@
                 const tbody = document.getElementById('sf-admin-offline-tbody');
                 const countLbl = document.getElementById('sf-admin-offline-count-label');
 
-                const online = navigator.onLine;
+                const online = window.sfOffline.isEffectivelyOnline();
                 const queue = window.sfOffline.getQueue();
 
                 if (bar) {

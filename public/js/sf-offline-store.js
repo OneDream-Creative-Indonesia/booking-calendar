@@ -1,7 +1,87 @@
 (function () {
     const QUEUE_KEY = 'sf_offline_queue_v1';
     const META_KEY = 'sf_offline_meta_v1';
+    const FORCE_OFFLINE_KEY = 'sf_force_offline_v1';
     const SNAP_BASE_DEFAULT = 'https://send.snapfunstudio.id';
+
+    let serverReachable = navigator.onLine;
+    let lastProbeAt = 0;
+
+    function isForcedOffline() {
+        try { return localStorage.getItem(FORCE_OFFLINE_KEY) === '1'; } catch (e) { return false; }
+    }
+
+    function setForcedOffline(flag) {
+        try { localStorage.setItem(FORCE_OFFLINE_KEY, flag ? '1' : '0'); } catch (e) {}
+        emitUpdated();
+        if (!flag) {
+            checkConnectivity(true);
+        }
+    }
+
+    function isEffectivelyOnline() {
+        return !isForcedOffline() && navigator.onLine && serverReachable;
+    }
+
+    function emitUpdated() {
+        window.dispatchEvent(new CustomEvent('sf-offline-updated', {
+            detail: { count: getPendingCount(), online: isEffectivelyOnline(), forcedOffline: isForcedOffline() },
+        }));
+    }
+
+    async function checkConnectivity(force) {
+        if (isForcedOffline()) {
+            serverReachable = false;
+            emitUpdated();
+            return false;
+        }
+        if (!navigator.onLine) {
+            serverReachable = false;
+            emitUpdated();
+            return false;
+        }
+        const now = Date.now();
+        if (!force && now - lastProbeAt < 4000) {
+            return serverReachable;
+        }
+        lastProbeAt = now;
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        try {
+            const res = await fetch('/api/photobooth/offline-bootstrap?_t=' + now, {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+                signal: controller.signal,
+            });
+            clearTimeout(timer);
+            if (res.ok) {
+                const wasOffline = !serverReachable;
+                serverReachable = true;
+                try {
+                    const data = await res.json();
+                    if (data && data.ok) {
+                        saveMeta({
+                            snaplink_base: data.snaplink_base || SNAP_BASE_DEFAULT,
+                            events: Array.isArray(data.events) ? data.events : [],
+                        });
+                    }
+                } catch (e) {}
+                emitUpdated();
+                if (wasOffline && getPendingCount() > 0) {
+                    syncNow();
+                }
+                return true;
+            }
+            serverReachable = false;
+        } catch (e) {
+            clearTimeout(timer);
+            serverReachable = false;
+        }
+        emitUpdated();
+        return false;
+    }
 
     function safeJsonParse(raw, fallback) {
         try {
@@ -190,32 +270,20 @@
     }
 
     async function refreshBootstrap() {
-        if (!navigator.onLine) return false;
-        try {
-            const res = await fetch('/api/photobooth/offline-bootstrap', {
-                headers: { Accept: 'application/json' },
-                cache: 'no-store',
-            });
-            if (!res.ok) return false;
-            const data = await res.json();
-            if (data && data.ok) {
-                saveMeta({
-                    snaplink_base: data.snaplink_base || SNAP_BASE_DEFAULT,
-                    events: Array.isArray(data.events) ? data.events : [],
-                });
-                return true;
-            }
-        } catch (e) {}
-        return false;
+        return checkConnectivity(true);
     }
 
     let syncing = false;
     async function syncNow() {
-        if (syncing || !navigator.onLine) return { synced: 0, remaining: getPendingCount() };
+        if (syncing || isForcedOffline() || !navigator.onLine) {
+            return { synced: 0, remaining: getPendingCount() };
+        }
         const queue = getQueue();
         if (!queue.length) return { synced: 0, remaining: 0 };
 
         syncing = true;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
         try {
             const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const res = await fetch('/api/photobooth/sync', {
@@ -226,12 +294,15 @@
                     'X-CSRF-TOKEN': csrf,
                 },
                 body: JSON.stringify({ records: queue }),
+                signal: controller.signal,
             });
+            clearTimeout(timer);
 
             if (!res.ok) {
                 return { synced: 0, remaining: queue.length, error: 'HTTP ' + res.status };
             }
 
+            serverReachable = true;
             const data = await res.json();
             const syncedUids = new Set((data.synced || []).map((s) => s.client_uid));
             if (syncedUids.size > 0) {
@@ -240,11 +311,14 @@
                 window.dispatchEvent(new CustomEvent('sf-offline-synced', {
                     detail: { syncedCount: syncedUids.size, remainingCount: remaining.length },
                 }));
-                refreshBootstrap().catch(() => {});
+                emitUpdated();
                 return { synced: syncedUids.size, remaining: remaining.length };
             }
             return { synced: 0, remaining: queue.length };
         } catch (e) {
+            clearTimeout(timer);
+            serverReachable = false;
+            emitUpdated();
             return { synced: 0, remaining: queue.length, error: e?.message || 'offline' };
         } finally {
             syncing = false;
@@ -271,18 +345,26 @@
         updateLocalRecord,
         removeLocalRecord,
         makeQrDataUrl,
+        isForcedOffline,
+        setForcedOffline,
+        isEffectivelyOnline,
+        checkConnectivity,
         refreshBootstrap,
         syncNow,
         registerServiceWorker,
     };
 
-    // Auto sync & refresh bootstrap saat halaman online kembali
+    // Auto probe & sync berkala (deteksi Wi-Fi nyala tapi tidak ada internet)
     window.addEventListener('online', () => {
-        window.dispatchEvent(new CustomEvent('sf-offline-updated', { detail: { count: getPendingCount() } }));
-        syncNow();
-        refreshBootstrap();
+        checkConnectivity(true);
     });
     window.addEventListener('offline', () => {
-        window.dispatchEvent(new CustomEvent('sf-offline-updated', { detail: { count: getPendingCount() } }));
+        serverReachable = false;
+        emitUpdated();
     });
+    setInterval(() => {
+        if (!isForcedOffline()) {
+            checkConnectivity(false);
+        }
+    }, 10000);
 })();

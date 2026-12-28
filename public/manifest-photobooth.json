@@ -1,0 +1,22 @@
+{
+    "name": "SnapFun Booth Registrasi",
+    "short_name": "SnapFun Booth",
+    "description": "Registrasi & Print Receipt Photobooth Snap Fun Studio (Online & Offline)",
+    "start_url": "/photobooth",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#1759CA",
+    "icons": [
+        {
+            "src": "/img/Pinpin-01.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/img/Pinpin-01.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}

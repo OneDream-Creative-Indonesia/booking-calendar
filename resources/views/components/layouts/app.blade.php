@@ -10,6 +10,10 @@
 
         <!-- ========== Favicon Icon ========== -->
         <link rel="shortcut icon" href="assets/img/favicon.png" type="image/x-icon">
+        <link rel="manifest" href="{{ asset('manifest-photobooth.json') }}">
+        <meta name="theme-color" content="#1759CA">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
 
         <style>
             [x-cloak] {
