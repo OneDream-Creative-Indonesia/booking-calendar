@@ -14,6 +14,9 @@ class Kernel extends ConsoleKernel
     {
         // Jalankan setiap tanggal 1 jam 00:00
         $schedule->command('booking:recap-monthly')->monthlyOn(1, '00:00');
+
+        // Rekap otomatis registrasi photobooth + laba bersih ke email jam 02:00 WIB setelah event selesai, lalu hapus CSV & list tiket
+        $schedule->command('photobooth:recap-events')->dailyAt('02:00')->timezone('Asia/Jakarta');
     }
 
     /**
