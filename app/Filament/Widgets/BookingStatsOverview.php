@@ -19,10 +19,13 @@ class BookingStatsOverview extends BaseWidget
 
     protected function getStats(): array
     {
+        Booking::autoArchivePreviousMonths();
+
         $svc = app(BookingReportService::class);
-        $month = $svc->summary($svc->bookings((int) now()->format('Y'), (int) now()->format('n')));
-        $all = $svc->summary(Booking::with('bookingAddons')->get());
-        $label = BookingReportService::monthName((int) now()->format('n'));
+        $now = \Carbon\Carbon::now('Asia/Jakarta');
+        $month = $svc->summary($svc->bookings((int) $now->format('Y'), (int) $now->format('n')));
+        $all = $svc->summary(Booking::activeOnDashboard()->with('bookingAddons')->get());
+        $label = BookingReportService::monthName((int) $now->format('n'));
 
         return [
             Stat::make("Pengunjung {$label}", number_format($month['visitors'], 0, ',', '.'))
@@ -30,9 +33,9 @@ class BookingStatsOverview extends BaseWidget
             Stat::make("Booking {$label}", $month['bookings'])
                 ->description('Booking aktif (tanpa batal)')->icon('heroicon-o-calendar-days')->color('primary'),
             Stat::make('Total Pengunjung', number_format($all['visitors'], 0, ',', '.'))
-                ->description('Keseluruhan, dari List Booking')->icon('heroicon-o-user-group')->color('success'),
+                ->description('Bulan aktif (arsip di E-Statement)')->icon('heroicon-o-user-group')->color('success'),
             Stat::make('Total Booking', $all['bookings'])
-                ->description('Keseluruhan, dari List Booking')->icon('heroicon-o-clipboard-document-list')->color('warning'),
+                ->description('Bulan aktif (arsip di E-Statement)')->icon('heroicon-o-clipboard-document-list')->color('warning'),
         ];
     }
 }

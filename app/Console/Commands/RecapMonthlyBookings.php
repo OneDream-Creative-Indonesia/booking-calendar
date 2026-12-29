@@ -11,29 +11,36 @@ use SimpleXMLElement;
 class RecapMonthlyBookings extends Command
 {
     protected $signature = 'booking:recap-monthly';
-    protected $description = 'Otomatis arsipkan semua booking sebelum bulan ini ke format XML (data tidak dihapus; hapus manual via E-Statement Booking)';
+    protected $description = 'Otomatis arsipkan booking bulan lalu ke XML & bersihkan dari Dashboard/List Booking (tetap tersimpan di E-Statement Booking)';
 
     public function handle()
     {
-        // Tentukan batas waktu: Awal bulan ini (Tanggal 1, jam 00:00:00)
-        // Semua data sebelum waktu ini akan direkap & dihapus
-        $startOfCurrentMonth = Carbon::now()->startOfMonth();
+        Booking::ensureArchiveColumn();
 
-        // Ambil semua data booking yang lebih lama dari awal bulan ini
-        $oldBookings = Booking::with(['package', 'background', 'voucher'])->where('created_at', '<', $startOfCurrentMonth)->get();
+        // Tentukan batas waktu: Awal bulan ini (Tanggal 1, jam 00:00:00 WIB)
+        $now = Carbon::now('Asia/Jakarta');
+        $startOfCurrentMonth = $now->copy()->startOfMonth()->toDateString();
+
+        // Ambil semua booking yang tanggal sesinya sebelum awal bulan ini & belum diarsipkan dari dashboard
+        $oldBookings = Booking::with(['package', 'background', 'voucher'])
+            ->whereDate('date', '<', $startOfCurrentMonth)
+            ->when(
+                \Illuminate\Support\Facades\Schema::hasColumn('bookings', 'dashboard_archived_at'),
+                fn ($q) => $q->whereNull('dashboard_archived_at')
+            )
+            ->get();
 
         if ($oldBookings->isEmpty()) {
-            $this->info("Tidak ada data booking lama yang perlu direkap.");
-            return;
+            $this->info("Tidak ada data booking bulan lalu yang perlu direkap/dibersihkan dari dashboard.");
+            return self::SUCCESS;
         }
 
-        // Kelompokkan data berdasarkan Tahun dan Bulan
+        // Kelompokkan data berdasarkan Tahun dan Bulan tanggal sesi booking
         $groupedBookings = $oldBookings->groupBy(function ($item) {
-            return $item->created_at->format('Y_m'); // Format pengelompokan: "2026_08", "2026_07", dll
+            return Carbon::parse($item->date)->format('Y_m');
         });
 
         foreach ($groupedBookings as $yearMonth => $bookings) {
-            // Pecah kembali menjadi tahun dan bulan untuk nama file
             list($year, $month) = explode('_', $yearMonth);
 
             $xml = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><Bookings/>');
@@ -53,21 +60,25 @@ class RecapMonthlyBookings extends Command
                     'Voucher' => $booking->voucher?->code_voucher,
                     'Price' => $booking->price,
                     'Status' => $booking->status,
-                    'CreatedAt' => $booking->created_at->format('Y-m-d H:i:s'),
+                    'CreatedAt' => optional($booking->created_at)->format('Y-m-d H:i:s'),
                 ] as $tag => $value) {
                     $item->addChild($tag, htmlspecialchars((string) $value));
                 }
             }
 
-            // Nama file contoh: rekap_booking_2026_08.xml
             $fileName = "rekap_booking_{$year}_{$month}.xml";
-            
-            // Simpan ke storage/app/recaps/
             Storage::disk('local')->put("recaps/{$fileName}", $xml->asXML());
 
-            $this->info("Rekap XML berhasil dibuat dan diarsipkan: {$fileName}");
+            // Arsipkan dari Dashboard & List Booking (data TETAP ada di E-Statement Booking!)
+            $ids = $bookings->pluck('id')->all();
+            if (\Illuminate\Support\Facades\Schema::hasColumn('bookings', 'dashboard_archived_at')) {
+                Booking::whereIn('id', $ids)->update(['dashboard_archived_at' => $now]);
+            }
+
+            $this->info("Rekap XML dibuat ({$fileName}) & " . count($ids) . " booking dipindahkan ke E-Statement (bersih dari Dashboard/List Booking).");
         }
 
-        $this->info("Arsip selesai.");
+        $this->info("Arsip & pembersihan bulanan selesai.");
+        return self::SUCCESS;
     }
 }

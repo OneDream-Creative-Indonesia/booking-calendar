@@ -17,7 +17,10 @@ class CalendarWidget extends FullCalendarWidget
 
     public function fetchEvents(array $fetchInfo): array
     {
-        return Booking::with('package:id,title,room')
+        Booking::autoArchivePreviousMonths();
+
+        return Booking::activeOnDashboard()
+            ->with('package:id,title,room')
             ->where('date', '>=', $fetchInfo['start'])
             ->where('date', '<=', $fetchInfo['end'])
             ->get()

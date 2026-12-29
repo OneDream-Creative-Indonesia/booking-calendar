@@ -24,7 +24,8 @@ class PackageBookingChart extends ChartWidget
 
     protected function getData(): array
     {
-        $packages = app(BookingReportService::class)->summary(Booking::with(['package', 'bookingAddons'])->get())['packages'];
+        Booking::autoArchivePreviousMonths();
+        $packages = app(BookingReportService::class)->summary(Booking::activeOnDashboard()->with(['package', 'bookingAddons'])->get())['packages'];
 
         return [
             'datasets' => [[

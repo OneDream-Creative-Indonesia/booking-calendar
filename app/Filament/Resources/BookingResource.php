@@ -34,6 +34,13 @@ class BookingResource extends Resource
     protected static ?string $navigationGroup = 'Studio';
     protected static ?int $navigationSort = 1;
 
+    public static function getEloquentQuery(): Builder
+    {
+        Booking::autoArchivePreviousMonths();
+
+        return parent::getEloquentQuery()->activeOnDashboard();
+    }
+
     public static function form(Form $form): Form
     {
         return $form

@@ -29,7 +29,8 @@ class TopBackgroundChart extends ChartWidget
 
     protected function getData(): array
     {
-        $top = array_slice(app(BookingReportService::class)->summary(Booking::with(['background', 'bookingAddons'])->get())['backgrounds'], 0, 5);
+        Booking::autoArchivePreviousMonths();
+        $top = array_slice(app(BookingReportService::class)->summary(Booking::activeOnDashboard()->with(['background', 'bookingAddons'])->get())['backgrounds'], 0, 5);
 
         return [
             'datasets' => [['label' => 'Booking', 'data' => array_column($top, 'bookings'), 'backgroundColor' => '#f59e0b']],
