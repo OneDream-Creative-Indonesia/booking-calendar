@@ -96,6 +96,8 @@ class AdminPanelProvider extends PanelProvider
                 'Studio', 
                 'Photobooth',        
                 'Operational',
+                'ERP',
+                'Keuangan',
                 'Website CMS',
             ])
             ->authMiddleware([
