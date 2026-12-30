@@ -45,11 +45,6 @@ class ErpInventoryResource extends Resource
                 ->relationship('category', 'name')
                 ->searchable()
                 ->preload(),
-            Forms\Components\Select::make('erp_uom_id')
-                ->label('Satuan (UOM)')
-                ->relationship('uom', 'name')
-                ->searchable()
-                ->preload(),
             Forms\Components\TextInput::make('stock')->label('Stok Saat Ini')->numeric()->default(0)->required(),
             Forms\Components\TextInput::make('min_stock')->label('Batas Stok Minimum')->numeric()->default(5)->required(),
             Forms\Components\TextInput::make('unit_price')
@@ -75,7 +70,6 @@ class ErpInventoryResource extends Resource
                     ->label('Stok')
                     ->badge()
                     ->color(fn (ErpInventory $record) => $record->isLowStock() ? 'danger' : 'success')
-                    ->formatStateUsing(fn ($state, ErpInventory $record) => $state . ($record->uom ? ' ' . $record->uom->name : ''))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('min_stock')->label('Min Stok')->sortable(),
                 Tables\Columns\TextColumn::make('unit_price')

@@ -12,6 +12,19 @@ class CreateErpEvent extends CreateRecord
 
     protected function afterCreate(): void
     {
+        $sent = $this->record->sendAssignmentEmails();
+        if ($sent > 0) {
+            Notification::make()
+                ->title("List Register tersinkron & email penugasan dikirim ke {$sent} tim.")
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Jadwal Event tersimpan & otomatis disinkronkan ke List Register.')
+                ->success()
+                ->send();
+        }
+
         $conflicts = $this->record->checkAssetConflicts();
         if (!empty($conflicts)) {
             Notification::make()

@@ -51,18 +51,23 @@ class MonthlyRecap extends Page implements HasForms, HasTable
     /** Pilihan di form (belum diterapkan sampai klik "Tarik Data"). */
     public int $selectedYear;
     public int $selectedMonth;
+    public string $startDate = '';
+    public string $endDate = '';
+    public bool $useDateRange = false;
 
     /** Periode yang sedang ditampilkan. */
     public int $year;
     public int $month;
 
-    public bool $showInfographic = false;
+    public bool $showInfographic = true;
     public bool $showArchive = false;
 
     public function mount(): void
     {
         $this->selectedYear = $this->year = (int) now()->format('Y');
         $this->selectedMonth = $this->month = (int) now()->format('n');
+        $this->startDate = now()->startOfMonth()->toDateString();
+        $this->endDate = now()->endOfMonth()->toDateString();
     }
 
     public function getYearOptions(): array
@@ -83,28 +88,99 @@ class MonthlyRecap extends Page implements HasForms, HasTable
     {
         $this->year = $this->selectedYear;
         $this->month = $this->selectedMonth;
+        $this->useDateRange = false;
+        $this->startDate = \Carbon\Carbon::create($this->year, $this->month, 1)->startOfMonth()->toDateString();
+        $this->endDate = \Carbon\Carbon::create($this->year, $this->month, 1)->endOfMonth()->toDateString();
         $this->resetTable();
+
+        $this->dispatch('e-statement-charts-updated', data: $this->getChartData());
 
         Notification::make()
             ->title('Data ' . BookingReportService::monthName($this->month) . " {$this->year} berhasil ditarik")
             ->success()->send();
     }
 
+    public function applyDateRange(): void
+    {
+        if (!$this->startDate || !$this->endDate) {
+            return;
+        }
+        $this->useDateRange = true;
+        $this->resetTable();
+        $this->dispatch('e-statement-charts-updated', data: $this->getChartData());
+
+        Notification::make()
+            ->title("Rentang {$this->startDate} s/d {$this->endDate} diterapkan")
+            ->success()->send();
+    }
+
     public function toggleInfographic(): void
     {
         $this->showInfographic = ! $this->showInfographic;
+        if ($this->showInfographic) {
+            $this->dispatch('e-statement-charts-updated', data: $this->getChartData());
+        }
     }
 
     public function getPeriodLabel(): string
     {
+        if ($this->useDateRange && $this->startDate && $this->endDate) {
+            return \Carbon\Carbon::parse($this->startDate)->format('d M Y') . ' – ' . \Carbon\Carbon::parse($this->endDate)->format('d M Y');
+        }
         return BookingReportService::monthName($this->month) . ' ' . $this->year;
+    }
+
+    protected function getPeriodBookings()
+    {
+        return Booking::query()
+            ->with(['package', 'background', 'voucher', 'bookingAddons.addon'])
+            ->when(
+                $this->useDateRange && $this->startDate && $this->endDate,
+                fn ($q) => $q->whereBetween('date', [$this->startDate, $this->endDate]),
+                fn ($q) => $q->whereYear('date', $this->year)->whereMonth('date', $this->month)
+            )
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('bookings', 'statement_hidden_at'), fn ($q) => $q->whereNull('statement_hidden_at'))
+            ->orderBy('date')
+            ->orderBy('time')
+            ->get();
     }
 
     public function getInfographic(): array
     {
         $svc = app(BookingReportService::class);
+        return $svc->summary($this->getPeriodBookings());
+    }
 
-        return $svc->summary($svc->bookings($this->year, $this->month, true));
+    public function getChartData(): array
+    {
+        $bookings = $this->getPeriodBookings()
+            ->reject(fn ($b) => in_array($b->status, ['cancelled', 'canceled'], true));
+
+        $byDate = $bookings->groupBy(fn ($b) => \Carbon\Carbon::parse($b->date)->format('d M'))
+            ->map(fn ($g) => [
+                'revenue' => (float) $g->sum(fn ($b) => BookingReportService::total($b)),
+                'count' => $g->count(),
+            ]);
+
+        $byPackage = $bookings->groupBy(fn ($b) => $b->package?->title ?? 'Lainnya')
+            ->map(fn ($g) => $g->count())
+            ->sortDesc();
+
+        $byBackground = $bookings->filter(fn ($b) => $b->background)
+            ->groupBy(fn ($b) => $b->background->name)
+            ->map(fn ($g) => $g->count())
+            ->sortDesc()
+            ->take(8);
+
+        return [
+            'trendLabels' => $byDate->keys()->values()->all(),
+            'trendRevenue' => $byDate->pluck('revenue')->values()->all(),
+            'trendCount' => $byDate->pluck('count')->values()->all(),
+            'pkgLabels' => $byPackage->keys()->values()->all(),
+            'pkgValues' => $byPackage->values()->all(),
+            'bgLabels' => $byBackground->keys()->values()->all(),
+            'bgValues' => $byBackground->values()->all(),
+        ];
     }
 
     public function table(Table $table): Table
@@ -112,8 +188,11 @@ class MonthlyRecap extends Page implements HasForms, HasTable
         return $table
             ->query(fn (): Builder => Booking::query()
                 ->with(['package', 'background', 'voucher', 'bookingAddons.addon'])
-                ->whereYear('date', $this->year)
-                ->whereMonth('date', $this->month)
+                ->when(
+                    $this->useDateRange && $this->startDate && $this->endDate,
+                    fn ($q) => $q->whereBetween('date', [$this->startDate, $this->endDate]),
+                    fn ($q) => $q->whereYear('date', $this->year)->whereMonth('date', $this->month)
+                )
                 ->when(\Illuminate\Support\Facades\Schema::hasColumn('bookings', 'statement_hidden_at'), fn ($q) => $q->whereNull('statement_hidden_at')))
             ->defaultSort('date', 'desc')
             ->columns([

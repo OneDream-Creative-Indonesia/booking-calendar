@@ -6,8 +6,10 @@ use App\Filament\Resources\ErpEventResource\Pages;
 use App\Models\ErpAsset;
 use App\Models\ErpEvent;
 use App\Models\ErpInventory;
+use App\Models\User;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -17,10 +19,10 @@ class ErpEventResource extends Resource
 {
     protected static ?string $model = ErpEvent::class;
     protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
-    protected static ?string $navigationLabel = 'Jadwal Event ERP';
-    protected static ?string $pluralModelLabel = 'Jadwal Event ERP';
-    protected static ?string $modelLabel = 'Event ERP';
-    protected static ?string $navigationGroup = 'ERP';
+    protected static ?string $navigationLabel = 'Jadwal Event';
+    protected static ?string $pluralModelLabel = 'Jadwal Event';
+    protected static ?string $modelLabel = 'Jadwal Event';
+    protected static ?string $navigationGroup = 'Photobooth';
     protected static ?int $navigationSort = 3;
 
     public static function canAccess(): bool
@@ -36,6 +38,7 @@ class ErpEventResource extends Resource
 
     public static function form(Form $form): Form
     {
+        ErpEvent::ensureExtraColumns();
         $isSuperAdmin = auth()->user()?->hasRole('super_admin') ?? false;
 
         return $form->schema([
@@ -45,11 +48,6 @@ class ErpEventResource extends Resource
                 Forms\Components\DatePicker::make('start_date')->label('Tanggal Mulai')->required(),
                 Forms\Components\DatePicker::make('end_date')->label('Tanggal Selesai')->afterOrEqual('start_date')->required(),
                 Forms\Components\TextInput::make('location')->label('Lokasi')->maxLength(255),
-                Forms\Components\Select::make('erp_customer_id')
-                    ->label('Pelanggan')
-                    ->relationship('customer', 'name')
-                    ->searchable()
-                    ->preload(),
                 Forms\Components\TextInput::make('customer_name')->label('Nama Klien / Panitia')->maxLength(255),
                 Forms\Components\Select::make('status')
                     ->label('Status')
@@ -69,6 +67,35 @@ class ErpEventResource extends Resource
                 Forms\Components\Textarea::make('booth_setup')->label('Setup Booth')->columnSpanFull(),
                 Forms\Components\Textarea::make('notes')->label('Catatan')->columnSpanFull(),
             ])->columns(2),
+
+            Forms\Components\Section::make('Penugasan Tim (Kirim Email Otomatis)')
+                ->description('Pilih dari daftar user (email terisi otomatis) atau ketik manual. Email penugasan akan dikirim otomatis saat event disimpan.')
+                ->schema([
+                    Forms\Components\Repeater::make('assigned_staff')
+                        ->label('Daftar Tim Ditugaskan')
+                        ->schema([
+                            Forms\Components\Select::make('user_id')
+                                ->label('Pilih dari Daftar Tim')
+                                ->options(fn () => User::orderBy('name')->pluck('name', 'id')->all())
+                                ->searchable()
+                                ->placeholder('Cari nama tim...')
+                                ->live()
+                                ->afterStateUpdated(function ($state, Set $set) {
+                                    if ($state) {
+                                        $u = User::find($state);
+                                        if ($u) {
+                                            $set('name', $u->name);
+                                            $set('email', $u->email);
+                                        }
+                                    }
+                                }),
+                            Forms\Components\TextInput::make('name')->label('Nama')->required(),
+                            Forms\Components\TextInput::make('email')->label('Email Penerima')->email()->required(),
+                        ])
+                        ->columns(3)
+                        ->addActionLabel('Tambah Orang yang Ditugaskan')
+                        ->defaultItems(0),
+                ]),
 
             Forms\Components\Section::make('Alokasi Aset (Cek Bentrok Otomatis)')->schema([
                 Forms\Components\Repeater::make('eventAssets')
@@ -104,6 +131,7 @@ class ErpEventResource extends Resource
 
     public static function table(Table $table): Table
     {
+        ErpEvent::ensureExtraColumns();
         $isSuperAdmin = auth()->user()?->hasRole('super_admin') ?? false;
 
         return $table
@@ -113,7 +141,20 @@ class ErpEventResource extends Resource
                 Tables\Columns\TextColumn::make('name')->label('Nama Event')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('start_date')->label('Mulai')->date('d M Y')->sortable(),
                 Tables\Columns\TextColumn::make('end_date')->label('Selesai')->date('d M Y')->sortable(),
-                Tables\Columns\TextColumn::make('location')->label('Lokasi')->default('-')->toggleable(),
+                Tables\Columns\TextColumn::make('assigned_staff')
+                    ->label('Tim Ditugaskan')
+                    ->formatStateUsing(function ($state) {
+                        if (!is_array($state) || empty($state)) {
+                            return '-';
+                        }
+                        return collect($state)->pluck('name')->filter()->implode(', ') ?: '-';
+                    })
+                    ->wrap(),
+                Tables\Columns\TextColumn::make('linked_event_id')
+                    ->label('Register')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => $state ? 'Tersinkron' : '-')
+                    ->color(fn ($state) => $state ? 'success' : 'gray'),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->color(fn (string $state) => match ($state) {
@@ -138,6 +179,15 @@ class ErpEventResource extends Resource
                 ]),
             ])
             ->actions([
+                Tables\Actions\Action::make('send_assignment_email')
+                    ->label('Kirim Email Tim')
+                    ->icon('heroicon-o-envelope')
+                    ->color('info')
+                    ->visible(fn (ErpEvent $record) => !empty($record->assigned_staff))
+                    ->action(function (ErpEvent $record) {
+                        $count = $record->sendAssignmentEmails();
+                        Notification::make()->title("Email penugasan dijadwalkan ke {$count} penerima.")->success()->send();
+                    }),
                 Tables\Actions\Action::make('check_conflicts')
                     ->label('Cek Bentrok')
                     ->icon('heroicon-o-shield-exclamation')

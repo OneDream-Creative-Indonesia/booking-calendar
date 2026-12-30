@@ -20,6 +20,14 @@ class EditErpEvent extends EditRecord
 
     protected function afterSave(): void
     {
+        $sent = $this->record->sendAssignmentEmails();
+        if ($sent > 0) {
+            Notification::make()
+                ->title("Perubahan disimpan, Register tersinkron & email dikirim ke {$sent} tim.")
+                ->success()
+                ->send();
+        }
+
         $conflicts = $this->record->checkAssetConflicts();
         if (!empty($conflicts)) {
             Notification::make()
