@@ -48,7 +48,7 @@
         x-cloak
         style="width:360px;max-width:calc(100vw - 32px);height:480px;max-height:calc(100vh - 100px);margin-bottom:12px;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.28);display:flex;flex-direction:column;background:#ffffff;border:1px solid #e5e7eb;"
     >
-        <div style="background:#1759CA;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">
+        <div style="flex-shrink:0;background:#1759CA;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">
             <div>
                 <div style="font-size:14px;font-weight:700;">Asisten AI Snap Fun</div>
                 <div style="font-size:11px;opacity:0.85;">Data live • Khusus Super Admin</div>
@@ -56,7 +56,7 @@
             <button type="button" @click="open = false" style="background:rgba(255,255,255,0.2);border:0;color:#fff;width:28px;height:28px;border-radius:99px;cursor:pointer;font-size:16px;line-height:1;">&times;</button>
         </div>
 
-        <div style="padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;background:#f8fafc;border-bottom:1px solid #e5e7eb;">
+        <div style="flex-shrink:0;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;background:#f8fafc;border-bottom:1px solid #e5e7eb;">
             <button type="button" @click="send('Background favorit apa?')" style="font-size:11px;padding:4px 8px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;cursor:pointer;">BG Favorit</button>
             <button type="button" @click="send('Pendapatan bulan ini?')" style="font-size:11px;padding:4px 8px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;cursor:pointer;">Pendapatan</button>
             <button type="button" @click="send('Booking hari ini & paket terlaris?')" style="font-size:11px;padding:4px 8px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;cursor:pointer;">Booking</button>
@@ -64,7 +64,7 @@
             <button type="button" @click="send('Stok menipis?')" style="font-size:11px;padding:4px 8px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;cursor:pointer;">Stok</button>
         </div>
 
-        <div x-ref="box" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:#ffffff;">
+        <div x-ref="box" style="flex:1 1 0%;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:10px;background:#ffffff;">
             <template x-for="(m, idx) in messages" :key="idx">
                 <div :style="m.role === 'user' ? 'display:flex;justify-content:flex-end;' : 'display:flex;justify-content:flex-start;'">
                     <div
@@ -78,7 +78,7 @@
             <div x-show="loading" style="font-size:12px;color:#64748b;">Membaca data live...</div>
         </div>
 
-        <form @submit.prevent="send()" style="padding:10px;border-top:1px solid #e5e7eb;display:flex;gap:8px;background:#fff;">
+        <form @submit.prevent="send()" style="flex-shrink:0;padding:10px;border-top:1px solid #e5e7eb;display:flex;gap:8px;background:#fff;">
             <input
                 type="text"
                 x-model="input"
