@@ -19,6 +19,8 @@ class SiteController extends Controller
         return view('site.home', [
             'promos' => $this->safe(fn () => Cache::remember('site_promos_running', 180, fn () => SitePromo::running()->get()), collect()),
             'packages' => Site::bookingPackages(),
+            'backgrounds' => Site::bookingBackgrounds(),
+            'gallery' => $this->gallery('studio'),
             'operationalHours' => Site::bookingOperationalHours(),
         ]);
     }

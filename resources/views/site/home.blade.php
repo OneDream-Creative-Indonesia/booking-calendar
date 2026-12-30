@@ -1,374 +1,371 @@
 @extends('site.layout')
-@php use App\Support\Site; @endphp
+@php
+    use App\Support\Site;
+
+    // Kumpulkan foto nyata dari gallery & background untuk fanned cards, bento, dan marquee
+    $photoPool = collect();
+    if (!empty($gallery)) {
+        foreach ($gallery as $g) {
+            if (!empty($g->image_url)) {
+                $photoPool->push(['url' => $g->image_url, 'label' => $g->title ?? 'Snap Fun']);
+            }
+        }
+    }
+    if (!empty($backgrounds)) {
+        foreach ($backgrounds as $bg) {
+            $bgImg = method_exists($bg, 'getFirstMediaUrl') ? $bg->getFirstMediaUrl('image') : ($bg->image_url ?? null);
+            if ($bgImg) {
+                $photoPool->push(['url' => $bgImg, 'label' => $bg->name ?? 'Background']);
+            }
+        }
+    }
+    $fallbackPhotos = [
+        ['url' => asset('img/group(1).png'), 'label' => 'Self Photo'],
+        ['url' => asset('img/group(2).png'), 'label' => 'Bestie Shoot'],
+        ['url' => asset('img/group(3).png'), 'label' => 'Studio Moment'],
+        ['url' => asset('img/group(4).png'), 'label' => 'Snap Fun Booth'],
+        ['url' => asset('img/site/why-photo.jpg'), 'label' => 'Snap Fun Studio'],
+    ];
+    while ($photoPool->count() < 8) {
+        foreach ($fallbackPhotos as $fp) {
+            $photoPool->push($fp);
+            if ($photoPool->count() >= 8) break;
+        }
+    }
+    $fanPhotos = $photoPool->take(5)->values();
+    $bentoPhotos = $photoPool->take(5)->values();
+    $marqueePhotos = $photoPool->take(4)->values();
+    $featuredPackages = collect($packages ?? [])->take(3)->values();
+@endphp
+
 @section('preload')
-    <link rel="preload" as="image" href="{{ Site::img('hero_image', 'img/Pinpin-01.png') }}" fetchpriority="high">
+    <link rel="stylesheet" href="{{ asset('css/site-home-modern.css') }}?v=1">
+    <link rel="preload" as="image" href="{{ $fanPhotos[2]['url'] ?? asset('img/Pinpin-01.png') }}" fetchpriority="high">
 @endsection
+
 @section('content')
-<section class="hero">
-    <div class="container hero-grid">
-        <div>
-            <span class="eyebrow">{{ Site::get('hero_eyebrow') }}</span>
-            <h1>{!! nl2br(e(Site::get('hero_title'))) !!}</h1>
-            <p class="lead">{{ Site::get('hero_subtitle') }}</p>
-            <div class="cta">
-                <a class="btn btn-yellow" href="{{ Site::get('hero_btn1_url', '/booking') }}">
+<div class="pr-page">
+
+    {{-- 1. HERO: Editorial Dual-Tone + Fanned Photo Card Stack --}}
+    <section class="pr-hero">
+        <div class="pr-wrap">
+            <span class="pr-kicker">
+                <i class="fa-solid fa-camera-retro"></i>
+                <span>{{ Site::get('hero_eyebrow') ?: 'Self Photo Studio & Photobooth Serang' }}</span>
+            </span>
+
+            <h1 class="pr-h1">
+                Abadikan momen<br>
+                <span class="muted">terbaik kamu.</span>
+            </h1>
+
+            <p class="pr-sub">{{ Site::get('hero_subtitle') }}</p>
+
+            <div class="pr-actions">
+                <a class="pr-btn pr-btn-dark" href="{{ Site::get('hero_btn1_url', '/booking') }}">
                     <i class="fa-solid fa-calendar-check"></i>
-                    <span>{{ Site::get('hero_btn1_label') }}</span>
+                    <span>{{ Site::get('hero_btn1_label') ?: 'Booking Sekarang' }}</span>
                 </a>
-                <a class="btn btn-green" target="_blank" rel="noopener" href="{{ Site::wa((string) Site::get('hero_btn2_wa_text')) }}">
-                    <i class="fa-brands fa-whatsapp" style="font-size:1.15rem"></i>
-                    <span>{{ Site::get('hero_btn2_label') }}</span>
+                <a class="pr-btn pr-btn-white" target="_blank" rel="noopener" href="{{ Site::wa((string) Site::get('hero_btn2_wa_text')) }}">
+                    <i class="fa-brands fa-whatsapp" style="color:#16a34a"></i>
+                    <span>{{ Site::get('hero_btn2_label') ?: 'Tanya Admin' }}</span>
                 </a>
             </div>
+
+            <div class="pr-fan-stage" aria-label="Galeri foto pilihan Snap Fun Studio">
+                <span class="pr-sticker s1">&#64;{{ ltrim((string) Site::get('instagram', 'snapfunstudio'), '@') }}</span>
+                <span class="pr-sticker s2">Self Photo &bull; Booth</span>
+                <span class="pr-sticker s3">Lt 1 &amp; Lt 2 Ready</span>
+
+                @foreach($fanPhotos as $idx => $ph)
+                    <div class="pr-fan-card c{{ $idx + 1 }}">
+                        <img src="{{ $ph['url'] }}" alt="{{ $ph['label'] }}" loading="{{ $idx === 2 ? 'eager' : 'lazy' }}" decoding="async">
+                    </div>
+                @endforeach
+            </div>
+
             @if(!empty(Site::get('hero_highlights')))
-                <div class="hero-highlights">
+                <div class="pr-hero-meta">
                     @foreach(Site::get('hero_highlights') as $hl)
-                        <div class="hl-item">
-                            <strong>{{ $hl['title'] ?? '' }}</strong>
-                            <span>{{ $hl['text'] ?? '' }}</span>
-                        </div>
+                        <div><strong>{{ $hl['title'] ?? '' }}</strong> &middot; {{ $hl['text'] ?? '' }}</div>
                     @endforeach
                 </div>
             @endif
         </div>
-        <div class="hero-art">
-            <div class="blob"></div>
-            @if(Site::get('hero_badge'))
-                <span class="badge">{{ Site::get('hero_badge') }}</span>
-            @endif
-            <img src="{{ Site::img('hero_image', 'img/Pinpin-01.png') }}" alt="Pinpin, maskot Snap Fun" width="380" height="380" fetchpriority="high" decoding="async">
-        </div>
-    </div>
-    <div class="wave"><svg viewBox="0 0 1200 46" preserveAspectRatio="none"><path d="M0 46V20C150 0 300 40 450 24s300-30 450-8 200 18 300 4v26z" fill="#fff"/></svg></div>
-</section>
+    </section>
 
-<section>
-    <div class="container">
-        <div class="center">
-            <span class="eyebrow">{{ Site::get('home_promo_eyebrow') }}</span>
-            <h2 class="title">{{ Site::get('home_promo_title') }}</h2>
-            @if(Site::get('home_promo_subtitle'))
-                <p class="lead" style="margin-top:10px">{{ Site::get('home_promo_subtitle') }}</p>
-            @endif
-        </div>
-
-        @if($promos->isNotEmpty())
-            <div class="promo-slider" id="promoSlider">
-                @if($promos->count() > 1)
-                    <button type="button" class="promo-arrow prev" aria-label="Promo Sebelumnya" onclick="promoSlideStep(-1)">
-                        <i class="fa-solid fa-chevron-left"></i>
-                    </button>
-                    <button type="button" class="promo-arrow next" aria-label="Promo Berikutnya" onclick="promoSlideStep(1)">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                @endif
-
-                <div class="promo-viewport">
-                    <div class="promo-track" id="promoTrack">
+    {{-- 2. WIDE PROMO SHOWCASE BANNER --}}
+    @if($promos->isNotEmpty())
+        <section class="pr-section-tight pr-reveal">
+            <div class="pr-wrap">
+                <div class="pr-banner-box" id="prPromoSlider">
+                    <div class="pr-banner-track" id="prPromoTrack">
                         @foreach($promos as $p)
                             @php
                                 $bgUrl = $p->image ? Site::url($p->image) : asset('img/site/why-photo.jpg');
                                 $hasText = !empty($p->title) || !empty($p->badge) || !empty($p->description);
                             @endphp
-                            <div class="promo-slide {{ $hasText ? '' : 'image-only' }}" style="background-image: url('{{ $bgUrl }}')">
-                                <div class="promo-slide-inner">
-                                    <div class="promo-slide-copy">
-                                        @if($p->badge)
-                                            <span class="pb">{{ $p->badge }}</span>
-                                        @endif
-                                        @if($p->title)
-                                            <h3>{{ $p->title }}</h3>
-                                        @endif
-                                        @if($p->description)
-                                            <p>{{ $p->description }}</p>
-                                        @endif
-                                        @if($p->ends_at)
-                                            <span class="promo-exp">
-                                                <i class="fa-regular fa-clock"></i>
-                                                <span>Berlaku s.d. {{ $p->ends_at->translatedFormat('d F Y') }}</span>
-                                            </span>
-                                        @endif
-                                    </div>
+                            <div class="pr-banner-slide {{ $hasText ? '' : 'image-only' }}" style="background-image:url('{{ $bgUrl }}')">
+                                <div class="pr-banner-copy">
+                                    @if($p->badge)
+                                        <span class="pr-kicker" style="background:#FFD600;color:#0F172A;border:0">{{ $p->badge }}</span>
+                                    @endif
+                                    @if($p->title)
+                                        <h3>{{ $p->title }}</h3>
+                                    @endif
+                                    @if($p->description)
+                                        <p style="font-size:.98rem;opacity:.92;margin:0 0 14px">{{ $p->description }}</p>
+                                    @endif
                                     @if($p->link_url)
-                                        <div>
-                                            <a class="btn btn-yellow" href="{{ $p->link_url }}">
-                                                <span>{{ $p->link_label ?: 'Booking Sekarang' }}</span>
-                                                <i class="fa-solid fa-arrow-right"></i>
-                                            </a>
-                                        </div>
+                                        <a class="pr-btn pr-btn-yellow" href="{{ $p->link_url }}" style="padding:10px 20px;font-size:.86rem">
+                                            <span>{{ $p->link_label ?: 'Booking Promo' }}</span>
+                                            <i class="fa-solid fa-arrow-right"></i>
+                                        </a>
                                     @endif
                                 </div>
                             </div>
                         @endforeach
                     </div>
-                </div>
 
-                @if($promos->count() > 1)
-                    <div class="promo-dots" id="promoDots">
-                        @foreach($promos as $idx => $p)
-                            <button type="button" class="promo-dot {{ $idx === 0 ? 'active' : '' }}" aria-label="Slide {{ $idx + 1 }}" onclick="promoSlideGo({{ $idx }})"></button>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-
-            @if($promos->count() > 1)
-                <script>
-                (function() {
-                    var current = 0;
-                    var total = {{ $promos->count() }};
-                    var track = document.getElementById('promoTrack');
-                    var dotsWrap = document.getElementById('promoDots');
-                    var slider = document.getElementById('promoSlider');
-                    var timer = null;
-
-                    function render() {
-                        if (!track) return;
-                        track.style.transform = 'translateX(-' + (current * 100) + '%)';
-                        if (dotsWrap) {
-                            var dots = dotsWrap.querySelectorAll('.promo-dot');
-                            for (var i = 0; i < dots.length; i++) {
-                                dots[i].classList.toggle('active', i === current);
-                            }
-                        }
-                    }
-
-                    window.promoSlideGo = function(index) {
-                        current = (index + total) % total;
-                        render();
-                        restart();
-                    };
-
-                    window.promoSlideStep = function(delta) {
-                        window.promoSlideGo(current + delta);
-                    };
-
-                    function restart() {
-                        if (timer) clearInterval(timer);
-                        timer = setInterval(function() {
-                            current = (current + 1) % total;
-                            render();
-                        }, 4500);
-                    }
-
-                    if (slider) {
-                        slider.addEventListener('mouseenter', function() { if (timer) clearInterval(timer); });
-                        slider.addEventListener('mouseleave', restart);
-                    }
-                    restart();
-                })();
-                </script>
-            @endif
-        @else
-            <div class="empty" style="margin-top:32px">
-                {{ Site::get('home_promo_empty') }}
-                <a href="{{ Site::instagramUrl() }}" target="_blank" rel="noopener" style="text-decoration:underline">Cek &#64;{{ ltrim((string) Site::get('instagram'), '@') }}</a>
-            </div>
-        @endif
-    </div>
-</section>
-
-{{-- HIGHLIGHT CUSTOM FRAME DI BERANDA --}}
-<section style="padding-top:10px">
-    <div class="container">
-        <div class="cf-box">
-            <div class="grid g2" style="align-items:center;gap:36px">
-                <div>
-                    <span class="eyebrow">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i>
-                        <span>{{ Site::get('custom_frame_eyebrow') }}</span>
-                    </span>
-                    <h2 class="title">{{ Site::get('custom_frame_title') }}</h2>
-                    <p class="lead" style="margin:14px 0 22px">{{ Site::get('custom_frame_subtitle') }}</p>
-
-                    @if(!empty(Site::get('custom_frame_points')))
-                        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:26px">
-                            @foreach(Site::get('custom_frame_points') as $pt)
-                                <div style="display:flex;align-items:flex-start;gap:12px">
-                                    <span style="width:30px;height:30px;border-radius:50%;background:var(--yellow);color:var(--blue-d);border:2px solid var(--blue-d);display:inline-grid;place-items:center;flex-shrink:0;margin-top:2px">
-                                        <i class="fa-solid fa-check" style="font-size:.8rem"></i>
-                                    </span>
-                                    <div>
-                                        <strong class="cf-point-title">{{ $pt['title'] ?? '' }}</strong>
-                                        <span style="font-size:.9rem;color:#e2ecff">{{ $pt['text'] ?? '' }}</span>
-                                    </div>
-                                </div>
-                            @endforeach
+                    @if($promos->count() > 1)
+                        <div class="pr-banner-controls">
+                            <button type="button" class="pr-circle-btn" aria-label="Sebelumnya" onclick="prPromoStep(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button type="button" class="pr-circle-btn" aria-label="Berikutnya" onclick="prPromoStep(1)"><i class="fa-solid fa-chevron-right"></i></button>
                         </div>
                     @endif
+                </div>
+            </div>
+        </section>
+        @if($promos->count() > 1)
+            <script>
+                (function () {
+                    var i = 0, total = {{ $promos->count() }};
+                    var track = document.getElementById('prPromoTrack');
+                    window.prPromoStep = function (d) {
+                        i = (i + d + total) % total;
+                        if (track) track.style.transform = 'translateX(-' + (i * 100) + '%)';
+                    };
+                    setInterval(function () { window.prPromoStep(1); }, 5000);
+                })();
+            </script>
+        @endif
+    @endif
 
-                    <div class="cta">
-                        <button type="button" class="btn btn-yellow" onclick="openCustomFrameModal()">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i>
-                            <span>{{ Site::get('custom_frame_btn_label') }}</span>
-                        </button>
-                        <a class="btn btn-white" href="{{ route('site.studio') }}">
-                            <span>Lihat Snap Fun Studio</span>
-                            <i class="fa-solid fa-arrow-right"></i>
+    {{-- 3. EDITORIAL STATEMENT WITH INLINE THUMBNAILS --}}
+    <section class="pr-section pr-reveal">
+        <div class="pr-wrap">
+            <div class="pr-statement">
+                Baik untuk
+                <span class="pr-inline-pill"><img src="{{ $fanPhotos[0]['url'] }}" alt=""></span>
+                foto bareng bestie,
+                <span class="muted">pas foto aesthetic,</span>
+                maupun
+                <span class="pr-inline-pill"><img src="{{ $fanPhotos[3]['url'] }}" alt=""></span>
+                event photobooth —
+                <span class="muted">semua terasa lebih seru di</span>
+                Snap Fun Studio.
+            </div>
+
+            <div class="pr-logos">
+                @foreach(Site::get('events') as $e)
+                    <div class="pr-logo-pill">
+                        @if(!empty($e['logo']))
+                            <img src="{{ Site::url($e['logo']) }}" alt="{{ $e['name'] ?? '' }}" loading="lazy">
+                        @endif
+                        <span>{{ $e['name'] ?? '' }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    {{-- 4. BENTO GALLERY GRID WITH SPOTLIGHT CARD --}}
+    <section class="pr-section-tight pr-reveal">
+        <div class="pr-wrap">
+            <div style="text-align:center">
+                <span class="pr-kicker">Galeri &amp; Background</span>
+                <h2 class="pr-h2">Setiap jepretan <span class="muted">punya cerita.</span></h2>
+            </div>
+
+            <div class="pr-bento-grid">
+                <div class="pr-bento-tile spotlight">
+                    <span class="pr-bento-tag">&#64;{{ ltrim((string) Site::get('instagram', 'snapfunstudio'), '@') }}</span>
+                    <img src="{{ $bentoPhotos[0]['url'] }}" alt="{{ $bentoPhotos[0]['label'] }}" loading="lazy">
+                    <div class="pr-spotlight-info">
+                        <div style="font-size:1.35rem;font-weight:800;letter-spacing:-0.02em">Snap Fun Studio</div>
+                        <div style="font-size:.9rem;opacity:.88;margin-top:4px">Hasil tajam, lighting studio pro, langsung kirim soft file!</div>
+                    </div>
+                </div>
+                @for($k = 1; $k < 5; $k++)
+                    <div class="pr-bento-tile">
+                        <img src="{{ $bentoPhotos[$k]['url'] ?? $fanPhotos[$k % 5]['url'] }}" alt="{{ $bentoPhotos[$k]['label'] ?? 'Snap Fun' }}" loading="lazy">
+                    </div>
+                @endfor
+            </div>
+        </div>
+    </section>
+
+    {{-- 5. SPLIT FEATURE BENTO 2x2 (Produk & Custom Frame) --}}
+    <section class="pr-section pr-reveal">
+        <div class="pr-wrap">
+            <span class="pr-kicker">{{ Site::get('home_products_eyebrow') ?: 'Layanan Kami' }}</span>
+            <h2 class="pr-h2">{{ Site::get('home_products_title') ?: 'Pilih pengalaman' }} <span class="muted">favoritmu.</span></h2>
+
+            <div class="pr-prod-grid">
+                <a href="{{ route('site.studio') }}" class="pr-prod-card blue">
+                    <div>
+                        <span class="pr-kicker" style="background:rgba(255,255,255,0.18);color:#fff;border:0">{{ Site::get('studio_tag') ?: 'Studio' }}</span>
+                        <h3>{{ Site::get('studio_card_title') }}</h3>
+                        <p>{{ Site::get('studio_summary') }}</p>
+                    </div>
+                    <span style="font-weight:700;font-size:.9rem;display:inline-flex;align-items:center;gap:8px;margin-top:18px">
+                        <span>{{ Site::get('studio_more_label') ?: 'Lihat Studio' }}</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </span>
+                </a>
+
+                <a href="{{ route('site.booth') }}" class="pr-prod-card white">
+                    <div>
+                        <span class="pr-kicker">{{ Site::get('booth_tag') ?: 'Event Booth' }}</span>
+                        <h3>{{ Site::get('booth_card_title') }}</h3>
+                        <p>{{ Site::get('booth_summary') }}</p>
+                    </div>
+                    <span style="font-weight:700;font-size:.9rem;color:#1759CA;display:inline-flex;align-items:center;gap:8px;margin-top:18px">
+                        <span>{{ Site::get('booth_more_label') ?: 'Lihat Booth' }}</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </span>
+                </a>
+
+                <a href="{{ route('site.express') }}" class="pr-prod-card orange">
+                    <div>
+                        <span class="pr-kicker" style="background:rgba(255,255,255,0.22);color:#fff;border:0">{{ Site::get('express_tag') ?: 'Express' }}</span>
+                        <h3>{{ Site::get('express_card_title') }}</h3>
+                        <p>{{ Site::get('express_summary') }}</p>
+                    </div>
+                    <span style="font-weight:700;font-size:.9rem;display:inline-flex;align-items:center;gap:8px;margin-top:18px">
+                        <span>{{ Site::get('express_more_label') ?: 'Lihat Express' }}</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </span>
+                </a>
+
+                <div class="pr-prod-card dark" style="cursor:pointer" onclick="openCustomFrameModal()">
+                    <div>
+                        <span class="pr-kicker" style="background:#FFD600;color:#0F172A;border:0">{{ Site::get('custom_frame_eyebrow') ?: 'Custom Frame' }}</span>
+                        <h3>{{ Site::get('custom_frame_title') }}</h3>
+                        <p>{{ Site::get('custom_frame_subtitle') }}</p>
+                    </div>
+                    <span style="font-weight:700;font-size:.9rem;color:#FFD600;display:inline-flex;align-items:center;gap:8px;margin-top:18px">
+                        <span>{{ Site::get('custom_frame_btn_label') ?: 'Buat Custom Frame' }}</span>
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- 6. TILTED LAYERED PRICING / PAKET CARDS --}}
+    @if($featuredPackages->isNotEmpty())
+        <section class="pr-section pr-reveal">
+            <div class="pr-wrap" style="text-align:center">
+                <span class="pr-kicker">Paket Populer</span>
+                <h2 class="pr-h2">Harga transparan <span class="muted">tanpa ribet.</span></h2>
+
+                <div class="pr-pricing-wrap">
+                    @foreach($featuredPackages as $idx => $pkg)
+                        <div class="pr-price-card">
+                            @if($idx === 1)
+                                <span class="pr-pop-badge">Populer</span>
+                            @endif
+                            <div>
+                                <div style="font-weight:800;font-size:1.05rem">{{ $pkg->title }}</div>
+                                <div class="pr-price-amount">Rp{{ number_format((int) $pkg->price, 0, ',', '.') }}</div>
+                                <div style="font-size:.88rem;line-height:1.6;opacity:.85;white-space:pre-line">{{ \Illuminate\Support\Str::limit($pkg->description, 120) }}</div>
+                            </div>
+                            <a href="{{ url('/booking') }}" class="pr-btn {{ $idx === 1 ? 'pr-btn-dark' : 'pr-btn-blue' }}" style="justify-content:center;margin-top:24px;width:100%">
+                                Booking Paket
+                            </a>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
+    {{-- 7. BRIGHT MARQUEE RIBBON WITH INLINE THUMBNAILS --}}
+    <div class="pr-wrap pr-reveal">
+        <div class="pr-marquee-shell" aria-hidden="true">
+            <div class="pr-marquee-track">
+                @for($rep = 0; $rep < 2; $rep++)
+                    @foreach(['Self Photo Studio', 'Photobooth Event', 'Custom Frame', 'Cetak Instan', 'Soft File Drive'] as $mi => $mtext)
+                        <span class="pr-marquee-item">
+                            <img class="pr-marquee-thumb" src="{{ $marqueePhotos[$mi % $marqueePhotos->count()]['url'] }}" alt="">
+                            <span>{{ $mtext }}</span>
+                        </span>
+                    @endforeach
+                @endfor
+            </div>
+        </div>
+    </div>
+
+    {{-- 8. LOKASI & SIRKEL --}}
+    <section class="pr-section pr-reveal">
+        <div class="pr-wrap">
+            <div class="pr-prod-grid" style="align-items:stretch;margin-top:0">
+                <div class="pr-prod-card white" style="justify-content:center">
+                    <span class="pr-kicker">{{ Site::get('home_sirkel_eyebrow') ?: 'Komunitas' }}</span>
+                    <h2 class="pr-h2" style="font-size:2rem">{{ Site::get('home_sirkel_title') }}</h2>
+                    <p style="margin:14px 0 22px;color:#64748B">{{ Site::get('sirkel_intro') }}</p>
+                    <div>
+                        <a class="pr-btn pr-btn-yellow" href="{{ route('site.sirkel') }}">
+                            <i class="fa-solid fa-users"></i>
+                            <span>{{ Site::get('home_sirkel_btn_label') ?: 'Gabung Sirkel' }}</span>
                         </a>
                     </div>
                 </div>
-                <div>
-                    <div class="cf-preview">
-                        <img src="{{ Site::img('custom_frame_image', 'img/site/custom-frames.png') }}" alt="Custom Frame Snap Fun Studio" width="680" height="461" loading="lazy" decoding="async">
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
 
-<section class="band">
-    <div class="container">
-        <div class="center">
-            <span class="eyebrow">{{ Site::get('home_products_eyebrow') }}</span>
-            <h2 class="title">{{ Site::get('home_products_title') }}</h2>
-            @if(Site::get('home_products_subtitle'))
-                <p class="lead" style="margin-top:10px">{{ Site::get('home_products_subtitle') }}</p>
-            @endif
-        </div>
-        <div class="grid g3" style="margin-top:36px">
-            <a href="{{ route('site.studio') }}" class="card product">
-                <div class="subbrand-head">
-                    <span class="tag">{{ Site::get('studio_tag') }}</span>
-                    <span class="subbrand-badge">Studio</span>
-                </div>
-                <h3>{{ Site::get('studio_card_title') }}</h3>
-                <p>{{ Site::get('studio_summary') }}</p>
-                <span class="more">
-                    <span>{{ Site::get('studio_more_label') }}</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                </span>
-            </a>
-            <a href="{{ route('site.booth') }}" class="card product">
-                <div class="subbrand-head">
-                    <span class="tag">{{ Site::get('booth_tag') }}</span>
-                    <span class="subbrand-badge">Booth</span>
-                </div>
-                <h3>{{ Site::get('booth_card_title') }}</h3>
-                <p>{{ Site::get('booth_summary') }}</p>
-                <span class="more">
-                    <span>{{ Site::get('booth_more_label') }}</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                </span>
-            </a>
-            <a href="{{ route('site.express') }}" class="card product">
-                <div class="subbrand-head">
-                    <span class="tag">{{ Site::get('express_tag') }}</span>
-                    <span class="subbrand-badge">Express</span>
-                </div>
-                <h3>{{ Site::get('express_card_title') }}</h3>
-                <p>{{ Site::get('express_summary') }}</p>
-                <span class="more">
-                    <span>{{ Site::get('express_more_label') }}</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                </span>
-            </a>
-        </div>
-    </div>
-</section>
-
-<section>
-    <div class="container">
-        <div class="center">
-            <span class="eyebrow">{{ Site::get('home_why_eyebrow') }}</span>
-            <h2 class="title">{{ Site::get('home_why_title') }}</h2>
-            @if(Site::get('home_why_subtitle'))
-                <p class="lead" style="margin-top:10px">{{ Site::get('home_why_subtitle') }}</p>
-            @endif
-        </div>
-        <div class="grid g3" style="margin-top:36px;align-items:stretch">
-            @foreach(Site::get('why_us') as $i => $w)
-                <div class="card">
-                    <div class="why-head">
-                        <span class="num">{{ $i + 1 }}</span>
-                        @if(!empty($w['tag']))
-                            <span class="why-tag">{{ $w['tag'] }}</span>
+                <div class="pr-prod-card blue">
+                    <div>
+                        <h3 style="margin-top:0">{{ Site::get('home_visit_title') ?: 'Kunjungi Studio Kami' }}</h3>
+                        <p><i class="fa-solid fa-location-dot" style="color:#FFD600"></i> <strong>{{ Site::get('address') }}</strong></p>
+                        @if(Site::get('operational_hours'))
+                            <p style="margin-top:6px"><i class="fa-regular fa-clock" style="color:#FFD600"></i> {{ Site::get('operational_hours') }}</p>
                         @endif
                     </div>
-                    <h3>{{ $w['title'] ?? '' }}</h3>
-                    <p>{{ $w['text'] ?? '' }}</p>
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
+                        @if(Site::get('maps_url'))
+                            <a class="pr-btn pr-btn-yellow" target="_blank" rel="noopener" href="{{ Site::get('maps_url') }}" style="padding:10px 18px;font-size:.86rem">
+                                <i class="fa-solid fa-map-location-dot"></i>
+                                <span>{{ Site::get('home_visit_maps_label') ?: 'Google Maps' }}</span>
+                            </a>
+                        @endif
+                        <a class="pr-btn pr-btn-white" href="{{ route('site.contact') }}" style="padding:10px 18px;font-size:.86rem">
+                            <i class="fa-solid fa-headset"></i>
+                            <span>{{ Site::get('home_visit_contact_label') ?: 'Kontak' }}</span>
+                        </a>
+                    </div>
                 </div>
-            @endforeach
-            @if(Site::bool('why_us_show_mascot'))
-                <div class="card y" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px">
-                    <img src="{{ Site::img('why_us_image', 'img/Pinpin-01.png') }}" alt="Karakter Snap Fun" width="170" height="170" loading="lazy" decoding="async" style="max-height:170px;width:auto;object-fit:contain">
-                </div>
-            @endif
-        </div>
-    </div>
-</section>
-
-<section class="band-y">
-    <div class="container center">
-        <span class="eyebrow" style="background:#fff">{{ Site::get('home_events_eyebrow') }}</span>
-        <h2 class="title">{{ Site::get('home_events_title') }}</h2>
-        <div class="event-grid" style="margin-top:32px">
-            @foreach(Site::get('events') as $e)
-                <div class="event-card">
-                    @if(!empty($e['logo']))
-                        <img src="{{ Site::url($e['logo']) }}" alt="{{ $e['name'] ?? '' }}" width="180" height="76" loading="lazy" decoding="async">
-                    @endif
-                    <span>{{ $e['name'] ?? '' }}</span>
-                </div>
-            @endforeach
-        </div>
-        @if(Site::get('home_events_more_chip'))
-            <div style="margin-top:20px">
-                <span class="chip">{{ Site::get('home_events_more_chip') }}</span>
-            </div>
-        @endif
-        <div class="cta" style="justify-content:center;margin-top:30px">
-            <a class="btn btn-blue" href="{{ route('site.booth') }}">
-                <span>{{ Site::get('home_events_btn_label') }}</span>
-                <i class="fa-solid fa-arrow-right"></i>
-            </a>
-        </div>
-    </div>
-</section>
-
-<section>
-    <div class="container grid g2" style="align-items:center">
-        <div>
-            <span class="eyebrow">{{ Site::get('home_sirkel_eyebrow') }}</span>
-            <h2 class="title">{{ Site::get('home_sirkel_title') }}</h2>
-            <p class="lead" style="margin:14px 0 24px">{{ Site::get('sirkel_intro') }}</p>
-            <a class="btn btn-yellow" href="{{ route('site.sirkel') }}">
-                <i class="fa-solid fa-users"></i>
-                <span>{{ Site::get('home_sirkel_btn_label') }}</span>
-            </a>
-        </div>
-        <div class="card b">
-            <h3>{{ Site::get('home_visit_title') }}</h3>
-            @if(Site::get('home_visit_subtitle'))
-                <p style="margin-bottom:12px;opacity:.92">{{ Site::get('home_visit_subtitle') }}</p>
-            @endif
-            <p style="display:flex;align-items:center;gap:10px">
-                <i class="fa-solid fa-location-dot" style="color:var(--yellow)"></i>
-                <b>{{ Site::get('address') }}</b>
-            </p>
-            @if(Site::get('operational_hours'))
-                <p style="margin-top:8px;display:flex;align-items:center;gap:10px">
-                    <i class="fa-regular fa-clock" style="color:var(--yellow)"></i>
-                    <span>{{ Site::get('operational_hours') }}</span>
-                </p>
-            @endif
-            @if(Site::get('maps_embed_url'))
-                <iframe class="map-frame" src="{{ Site::get('maps_embed_url') }}" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-            @endif
-            <div class="cta" style="margin-top:18px">
-                @if(Site::get('maps_url'))
-                    <a class="btn btn-yellow btn-sm" target="_blank" rel="noopener" href="{{ Site::get('maps_url') }}">
-                        <i class="fa-solid fa-map-location-dot"></i>
-                        <span>{{ Site::get('home_visit_maps_label') }}</span>
-                    </a>
-                @endif
-                <a class="btn btn-white btn-sm" href="{{ route('site.contact') }}">
-                    <i class="fa-solid fa-headset"></i>
-                    <span>{{ Site::get('home_visit_contact_label') }}</span>
-                </a>
             </div>
         </div>
-    </div>
-</section>
+    </section>
+
+</div>
+
+<script>
+    (function () {
+        var els = document.querySelectorAll('.pr-reveal');
+        if (!('IntersectionObserver' in window)) {
+            els.forEach(function (el) { el.classList.add('in'); });
+            return;
+        }
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('in');
+                    io.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12 });
+        els.forEach(function (el) { io.observe(el); });
+    })();
+</script>
 @endsection
