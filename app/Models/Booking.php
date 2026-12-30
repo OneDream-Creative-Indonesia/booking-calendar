@@ -20,6 +20,32 @@ class Booking extends Model
 
     protected $fillable = ['name', 'whatsapp', 'people_count', 'date', 'time', 'package', 'package_id','email','confirmation','status', 'background_id','price', 'voucher_code', 'voucher_id', 'keychain_notes', 'price_notes', 'dashboard_archived_at'];
 
+    protected static function booted(): void
+    {
+        static::created(function (self $booking) {
+            $bookingId = $booking->id;
+
+            dispatch(function () use ($bookingId) {
+                try {
+                    $config = \App\Filament\Pages\BookingNotificationSettings::getConfig();
+                    if (!$config['enabled'] || empty($config['emails'])) {
+                        return;
+                    }
+
+                    $freshBooking = self::with(['package', 'background', 'voucher'])->find($bookingId);
+                    if (!$freshBooking) {
+                        return;
+                    }
+
+                    \Illuminate\Support\Facades\Mail::to($config['emails'])
+                        ->send(new \App\Mail\NewBookingNotificationMail($freshBooking));
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Gagal kirim email notifikasi booking baru: ' . $e->getMessage());
+                }
+            })->afterResponse();
+        });
+    }
+
     public static function ensureArchiveColumn(): bool
     {
         static $hasCol = null;
