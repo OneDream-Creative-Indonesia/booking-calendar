@@ -111,29 +111,22 @@
         const videoEl = document.getElementById('promo-video');
         const videoLoader = document.getElementById('video-loader');
 
-        // TRIK ANTI JARINGAN LEMAH: Load video ke RAM (Blob)
-        async function loadVideoToMemory(targetPath = null) {
-            try {
-                const videoPath = targetPath || currentVideoPath; 
-                
-                const response = await fetch(videoPath);
-                if (!response.ok) throw new Error("Video tidak ditemukan");
-                
-                const blob = await response.blob();
-                const localVideoUrl = URL.createObjectURL(blob);
-                
-                videoEl.src = localVideoUrl;
-                
-                videoEl.oncanplay = () => {
-                    videoLoader.style.display = 'none';
-                    videoEl.style.opacity = '1';
-                };
-            } catch (error) {
-                console.error("Gagal caching video, fallback ke src biasa:", error);
-                videoEl.src = targetPath || currentVideoPath;
+        // Gunakan streaming langsung (HTTP Range) agar browser TV/Android tidak kehabisan RAM
+        function loadVideoToMemory(targetPath = null) {
+            const videoPath = targetPath || currentVideoPath;
+            if (!videoPath) {
+                videoLoader.style.display = 'none';
+                return;
+            }
+            videoEl.src = videoPath;
+            videoEl.oncanplay = () => {
                 videoLoader.style.display = 'none';
                 videoEl.style.opacity = '1';
-            }
+            };
+            videoEl.onerror = () => {
+                videoLoader.style.display = 'none';
+                videoEl.style.opacity = '1';
+            };
         }
         
         loadVideoToMemory();

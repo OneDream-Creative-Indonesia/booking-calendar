@@ -42,6 +42,7 @@ return [
         'client_id' => env('GOOGLE_DRIVE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_DRIVE_REDIRECT_URI'),
+        'api_key' => env('GDRIVE_API_KEY'),
     ],
     'snaplink' => [
         'url' => env('SNAPLINK_URL', 'http://localhost:3000'),

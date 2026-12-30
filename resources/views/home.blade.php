@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Snap Fun Studio – Booking Sesi Foto</title>
+<meta name="description" content="Booking sesi foto self photo studio di Snap Fun Studio. Pilih paket, ruangan, background, tanggal, dan jam secara online dengan mudah.">
+<link rel="canonical" href="{{ url('/booking') }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Snap Fun Studio – Booking Sesi Foto">
+<meta property="og:description" content="Pilih paket, background, tanggal, dan jam sesi foto di Snap Fun Studio.">
+<meta property="og:url" content="{{ url('/booking') }}">
+<meta property="og:image" content="{{ asset('img/logo/Logo Snapfun-01.png') }}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicon-32x32.png') }}">
 <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicon-16x16.png') }}">
 <link rel="shortcut icon" href="{{ asset('img/favicon.ico') }}">

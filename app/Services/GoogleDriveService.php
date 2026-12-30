@@ -42,7 +42,7 @@ class GoogleDriveService
      */
     public function handleCallback(string $code): bool
     {
-        $response = Http::withoutVerifying()->asForm()->post('https://oauth2.googleapis.com/token', [
+        $response = Http::asForm()->post('https://oauth2.googleapis.com/token', [
             'client_id' => $this->clientId,
             'client_secret' => $this->clientSecret,
             'code' => $code,
@@ -95,7 +95,7 @@ class GoogleDriveService
             return null;
         }
 
-        $response = Http::connectTimeout(4)->timeout(8)->withoutVerifying()->asForm()->post('https://oauth2.googleapis.com/token', [
+        $response = Http::connectTimeout(4)->timeout(8)->asForm()->post('https://oauth2.googleapis.com/token', [
             'client_id' => $this->clientId,
             'client_secret' => $this->clientSecret,
             'refresh_token' => $tokens['refresh_token'],
@@ -129,7 +129,7 @@ class GoogleDriveService
         $q = "mimeType='application/vnd.google-apps.folder' and trashed=false";
         $q .= $parentId ? " and '{$parentId}' in parents" : " and 'root' in parents";
 
-        $response = Http::withoutVerifying()->withToken($accessToken)
+        $response = Http::withToken($accessToken)
             ->get('https://www.googleapis.com/drive/v3/files', [
                 'q' => $q,
                 'fields' => 'files(id, name)',

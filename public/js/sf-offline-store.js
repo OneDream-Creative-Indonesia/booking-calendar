@@ -305,14 +305,30 @@
             serverReachable = true;
             const data = await res.json();
             const syncedUids = new Set((data.synced || []).map((s) => s.client_uid));
-            if (syncedUids.size > 0) {
-                const remaining = getQueue().filter((r) => !syncedUids.has(r.client_uid));
+            const failedItems = Array.isArray(data.failed) ? data.failed : [];
+            const failedUids = new Set(failedItems.map((f) => f.client_uid).filter(Boolean));
+
+            if (failedItems.length > 0) {
+                try {
+                    const prevFailed = JSON.parse(localStorage.getItem('sf_offline_failed_v1') || '[]');
+                    const failMap = new Map(failedItems.map((f) => [f.client_uid, f.error || 'Sync failed']));
+                    const newlyFailed = getQueue()
+                        .filter((r) => failMap.has(r.client_uid))
+                        .map((r) => ({ ...r, last_error: failMap.get(r.client_uid), failed_at: new Date().toISOString() }));
+                    localStorage.setItem('sf_offline_failed_v1', JSON.stringify([...prevFailed, ...newlyFailed].slice(-100)));
+                } catch (_) {}
+            }
+
+            if (syncedUids.size > 0 || failedUids.size > 0) {
+                const remaining = getQueue().filter((r) => !syncedUids.has(r.client_uid) && !failedUids.has(r.client_uid));
                 saveQueue(remaining);
-                window.dispatchEvent(new CustomEvent('sf-offline-synced', {
-                    detail: { syncedCount: syncedUids.size, remainingCount: remaining.length },
-                }));
+                if (syncedUids.size > 0) {
+                    window.dispatchEvent(new CustomEvent('sf-offline-synced', {
+                        detail: { syncedCount: syncedUids.size, remainingCount: remaining.length, failedCount: failedUids.size },
+                    }));
+                }
                 emitUpdated();
-                return { synced: syncedUids.size, remaining: remaining.length };
+                return { synced: syncedUids.size, failed: failedUids.size, remaining: remaining.length };
             }
             return { synced: 0, remaining: queue.length };
         } catch (e) {

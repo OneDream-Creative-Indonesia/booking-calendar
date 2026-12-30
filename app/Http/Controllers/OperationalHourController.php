@@ -41,8 +41,14 @@ class OperationalHourController extends Controller
             return response()->json(['message' => 'Tanggal wajib diisi'], 400);
         }
 
+        try {
+            $parsedDate = Carbon::parse($date);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Format tanggal tidak valid'], 422);
+        }
+
         // Format nama hari (Senin, Selasa, dll)
-        $dayName = ucfirst(Carbon::parse($date)->locale('id')->translatedFormat('l'));
+        $dayName = ucfirst($parsedDate->locale('id')->translatedFormat('l'));
         $operational = OperationalHour::where('day', $dayName)->where('is_open', true)->first();
 
         if (!$operational || !$operational->open_time || !$operational->close_time) {
@@ -55,9 +61,18 @@ class OperationalHourController extends Controller
         $start = Carbon::parse($operational->open_time);
         $end = Carbon::parse($operational->close_time);
 
+        $durationMinutes = 0;
+        $packageId = $request->query('package_id');
+        if ($packageId) {
+            $durationMinutes = (int) (\App\Models\Package::where('id', $packageId)->value('duration_minutes') ?? 0);
+        }
+
         $slots = [];
 
         while ($start->lt($end)) {
+            if ($durationMinutes > 0 && $start->copy()->addMinutes($durationMinutes)->gt($end)) {
+                break;
+            }
             $slots[] = $start->format('H:i');
             $start->addMinutes(30);
         }

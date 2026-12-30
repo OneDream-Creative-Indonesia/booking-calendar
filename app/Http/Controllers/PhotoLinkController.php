@@ -48,7 +48,7 @@ class PhotoLinkController extends Controller
     public function apiAction(Request $request)
     {
         $action = $request->input('action');
-        $apiKey = env('GDRIVE_API_KEY'); // Pastikan udah diset di .env
+        $apiKey = config('services.google_drive.api_key');
 
         // -----------------------------------------------------------
         // Aksi 1: Buat Link Biasa (Single)

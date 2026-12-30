@@ -9,6 +9,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', Site::get('site_title'))</title>
     <meta name="description" content="@yield('description', Site::get('site_description'))">
+    <link rel="canonical" href="{{ url()->current() }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="@yield('title', Site::get('site_title'))">
+    <meta property="og:description" content="@yield('description', Site::get('site_description'))">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:image" content="{{ Site::img('nav_logo', 'img/logo/Logo Snapfun-01.png') }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="@yield('title', Site::get('site_title'))">
+    <meta name="twitter:description" content="@yield('description', Site::get('site_description'))">
     <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32x32.png">
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">

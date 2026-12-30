@@ -1,5 +1,6 @@
-const CACHE_NAME = 'snapfun-photobooth-offline-v2';
+const CACHE_NAME = 'snapfun-photobooth-offline-v3';
 const PRECACHE_URLS = [
+    '/photobooth',
     '/manifest-photobooth.json',
     '/js/sf-qrcode.js',
     '/js/sf-offline-store.js',

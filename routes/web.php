@@ -36,6 +36,36 @@ Route::prefix('gdrive')->middleware('auth')->group(function () {
 // =====================================================
 
 use App\Http\Controllers\SiteController;
+Route::get('/robots.txt', function () {
+    return response("User-agent: *\nAllow: /\nSitemap: " . url('/sitemap.xml') . "\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+});
+
+Route::get('/sitemap.xml', function () {
+    $pages = [
+        ['loc' => url('/'), 'priority' => '1.0', 'changefreq' => 'weekly'],
+        ['loc' => url('/booking'), 'priority' => '0.9', 'changefreq' => 'daily'],
+        ['loc' => url('/tentang'), 'priority' => '0.8', 'changefreq' => 'monthly'],
+        ['loc' => url('/produk/snap-fun-studio'), 'priority' => '0.9', 'changefreq' => 'weekly'],
+        ['loc' => url('/produk/snap-fun-booth'), 'priority' => '0.9', 'changefreq' => 'weekly'],
+        ['loc' => url('/produk/snap-fun-express'), 'priority' => '0.8', 'changefreq' => 'weekly'],
+        ['loc' => url('/sirkel'), 'priority' => '0.7', 'changefreq' => 'monthly'],
+        ['loc' => url('/kontak'), 'priority' => '0.7', 'changefreq' => 'monthly'],
+    ];
+
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+    $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+    foreach ($pages as $page) {
+        $xml .= "  <url>\n";
+        $xml .= '    <loc>' . htmlspecialchars($page['loc'], ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</loc>\n";
+        $xml .= '    <changefreq>' . $page['changefreq'] . "</changefreq>\n";
+        $xml .= '    <priority>' . $page['priority'] . "</priority>\n";
+        $xml .= "  </url>\n";
+    }
+    $xml .= '</urlset>';
+
+    return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+})->name('sitemap');
+
 Route::get('/', [SiteController::class, 'home'])->name('site.home');
 Route::get('/tentang', [SiteController::class, 'about'])->name('site.about');
 Route::get('/produk/snap-fun-studio', [SiteController::class, 'studio'])->name('site.studio');

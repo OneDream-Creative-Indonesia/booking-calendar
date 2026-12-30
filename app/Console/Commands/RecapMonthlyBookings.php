@@ -23,7 +23,7 @@ class RecapMonthlyBookings extends Command
 
         // Ambil semua booking yang tanggal sesinya sebelum awal bulan ini & belum diarsipkan dari dashboard
         $oldBookings = Booking::with(['package', 'background', 'voucher'])
-            ->whereDate('date', '<', $startOfCurrentMonth)
+            ->where('date', '<', $startOfCurrentMonth)
             ->when(
                 \Illuminate\Support\Facades\Schema::hasColumn('bookings', 'dashboard_archived_at'),
                 fn ($q) => $q->whereNull('dashboard_archived_at')
@@ -62,7 +62,8 @@ class RecapMonthlyBookings extends Command
                     'Status' => $booking->status,
                     'CreatedAt' => optional($booking->created_at)->format('Y-m-d H:i:s'),
                 ] as $tag => $value) {
-                    $item->addChild($tag, htmlspecialchars((string) $value));
+                    $cleanValue = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', (string) $value);
+                    $item->addChild($tag, htmlspecialchars($cleanValue, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
                 }
             }
 

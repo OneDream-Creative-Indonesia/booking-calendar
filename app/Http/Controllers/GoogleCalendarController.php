@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\GoogleCredential;
 use App\Services\GoogleCalendarService;
 use Laravel\Socialite\Facades\Socialite;
+use Illuminate\Support\Str;
 
 class GoogleCalendarController extends Controller
 {
@@ -20,7 +21,7 @@ class GoogleCalendarController extends Controller
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (\Exception $e) {
-            return redirect()->route('/admin')->with('error', 'Gagal login dengan Google.');
+            return redirect()->route('filament.admin.auth.login')->with('error', 'Gagal login dengan Google.');
         }
 
         // Cek apakah user sudah ada
@@ -29,7 +30,7 @@ class GoogleCalendarController extends Controller
             [
                 'name' => $googleUser->getName(),
                 'google_id' => $googleUser->getId(),
-                'password' => bcrypt(uniqid()), // kasih random password biar valid
+                'password' => bcrypt(Str::random(32)),
             ]
         );
 
