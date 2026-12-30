@@ -8,6 +8,15 @@ use League\Csv\Writer;
 
 class TickettingReport extends Controller
 {
+    private function safeCsvCell($value): string
+    {
+        $str = (string) ($value ?? '');
+        if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $str;
+        }
+        return $str;
+    }
+
     public function exportCsv()
     {
         $csv = Writer::createFromFileObject(new \SplTempFileObject());
@@ -18,12 +27,12 @@ class TickettingReport extends Controller
         foreach ($reports as $report) {
 
             $csv->insertOne([
-                $report->nama,
-                $report->email,
+                $this->safeCsvCell($report->nama),
+                $this->safeCsvCell($report->email),
                 $report->jumlah,
                 $report->cetak,
-                $report->telpon,
-                $report->transaction_type,
+                $this->safeCsvCell($report->telpon),
+                $this->safeCsvCell($report->transaction_type),
             ]);
         }
 

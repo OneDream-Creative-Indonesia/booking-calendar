@@ -9,7 +9,7 @@
         <title> Snap Fun by One Dream - Pop Up Self Photo</title>
 
         <!-- ========== Favicon Icon ========== -->
-        <link rel="shortcut icon" href="assets/img/favicon.png" type="image/x-icon">
+        <link rel="shortcut icon" href="{{ asset('assets/img/favicon.png') }}" type="image/x-icon">
         <link rel="manifest" href="{{ asset('manifest-photobooth.json') }}">
         <meta name="theme-color" content="#1759CA">
         <meta name="mobile-web-app-capable" content="yes">
@@ -93,8 +93,14 @@
     </body>
 
     <script>
-        document.getElementById('navbar-toggle').addEventListener('click', function () {
-            document.getElementById('navbar-menu').classList.toggle('hidden');
-        });
+        (function () {
+            const toggle = document.getElementById('navbar-toggle');
+            const menu = document.getElementById('navbar-menu');
+            if (toggle && menu) {
+                toggle.addEventListener('click', function () {
+                    menu.classList.toggle('hidden');
+                });
+            }
+        })();
     </script>
 </html>

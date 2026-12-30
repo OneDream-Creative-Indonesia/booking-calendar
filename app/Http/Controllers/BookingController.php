@@ -7,6 +7,7 @@ use App\Models\Package;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class BookingController extends Controller
 {
@@ -126,8 +127,8 @@ class BookingController extends Controller
             'people_count' => 'required|integer|min:1',
             'package_id' => 'required|exists:packages,id',
             'background_id' => 'required|exists:backgrounds,id',
-            'date' => 'required|date',
-            'time' => 'required|string',
+            'date' => 'required|date|after_or_equal:today',
+            'time' => ['required', 'string', 'regex:/^\d{1,2}[:.]\d{2}/'],
             'price' => 'required|integer|min:0',
             'voucher_id' => 'nullable|exists:vouchers,id',
             'confirmation' => 'nullable|boolean',
@@ -210,117 +211,128 @@ class BookingController extends Controller
                 }
             }
 
-            if (!empty($sameRoomPackageIds)) {
-                $existingBookings = Booking::with('package:id,duration_minutes,room')
-                    ->whereDate('date', $request->date)
-                    ->whereIn('package_id', $sameRoomPackageIds)
-                    ->where(function ($q) {
-                        $q->whereNull('status')->orWhere('status', '!=', 'canceled');
-                    })
-                    ->get(['id', 'package_id', 'time']);
+            $booking = null;
+            $errorResponse = null;
 
-                foreach ($existingBookings as $eb) {
-                    $ebTime = substr(str_replace('.', ':', trim((string) $eb->time)), 0, 5);
-                    if ($ebTime === '') {
-                        continue;
-                    }
-                    [$ebH, $ebM] = array_pad(array_map('intval', explode(':', $ebTime)), 2, 0);
-                    $ebStartMin = $ebH * 60 + $ebM;
-                    $ebDur = max(1, (int) ($eb->package?->duration_minutes ?: 15));
-                    $ebEndMin = $ebStartMin + $ebDur;
+            DB::transaction(function () use (
+                &$booking,
+                &$errorResponse,
+                $request,
+                $targetPackage,
+                $targetRoom,
+                $sameRoomPackageIds,
+                $reqTime,
+                $reqStartMin,
+                $reqEndMin,
+                $reqDate
+            ) {
+                // Lock all packages in the same room to serialize concurrent bookings for that room
+                if (!empty($sameRoomPackageIds)) {
+                    \App\Models\Package::whereIn('id', $sameRoomPackageIds)->lockForUpdate()->get(['id']);
 
-                    if ($ebTime === $reqTime || ($reqStartMin < $ebEndMin && $reqEndMin > $ebStartMin)) {
-                        return response()->json([
-                            'message' => "Maaf, jadwal jam {$reqTime} di ruangan {$targetRoom} sudah dibooking. Silakan pilih jam lain.",
-                        ], 422);
+                    $existingBookings = Booking::with('package:id,duration_minutes,room')
+                        ->whereDate('date', $reqDate)
+                        ->whereIn('package_id', $sameRoomPackageIds)
+                        ->where(function ($q) {
+                            $q->whereNull('status')->orWhere('status', '!=', 'canceled');
+                        })
+                        ->get(['id', 'package_id', 'time']);
+
+                    foreach ($existingBookings as $eb) {
+                        $ebTime = substr(str_replace('.', ':', trim((string) $eb->time)), 0, 5);
+                        if ($ebTime === '') {
+                            continue;
+                        }
+                        [$ebH, $ebM] = array_pad(array_map('intval', explode(':', $ebTime)), 2, 0);
+                        $ebStartMin = $ebH * 60 + $ebM;
+                        $ebDur = max(1, (int) ($eb->package?->duration_minutes ?: 15));
+                        $ebEndMin = $ebStartMin + $ebDur;
+
+                        if ($ebTime === $reqTime || ($reqStartMin < $ebEndMin && $reqEndMin > $ebStartMin)) {
+                            $errorResponse = response()->json([
+                                'message' => "Maaf, jadwal jam {$reqTime} di ruangan {$targetRoom} sudah dibooking. Silakan pilih jam lain.",
+                            ], 422);
+                            return;
+                        }
                     }
                 }
-            }
 
-            // Validasi voucher kalau ada
-            if ($request->voucher_id) {
-               $voucher = \App\Models\Voucher::find($request->voucher_id);
-
-            if (!$voucher) {
-                return response()->json(['message' => 'Voucher tidak ditemukan.'], 400);
-            }
-
-            if (!$voucher->is_active) {
-                return response()->json(['message' => 'Voucher tidak aktif.'], 400);
-            }
-
-            if ($voucher->start_date && $voucher->start_date > now()) {
-                return response()->json(['message' => 'Voucher belum berlaku.'], 400);
-            }
-
-            if ($voucher->end_date && $voucher->end_date < now()->toDateString()) {
-                return response()->json(['message' => 'Voucher sudah kedaluwarsa.'], 400);
-            }
-
-            if ($voucher->usage_limit && $voucher->used_count >= $voucher->usage_limit) {
-                return response()->json(['message' => 'Voucher sudah mencapai batas pemakaian.'], 400);
-            }
-
-                $package = \App\Models\Package::find($request->package_id);
-                $basePrice = $package->price;
-                $extraPricePerPerson = (int) $package->extras_people;
-                // Harga tambahan per orang
-                $includedPeople = !empty($package->included_people)
-                    ? (int) $package->included_people
-                    : match ($package->id) {
-                        2 => 2, // package 2 include 2 orang
-                        default => 1 // package 1 & 3 include 1 orang
+                // Always recalculate base + extra-people price on the server (never blindly trust client price)
+                $basePrice = (int) ($targetPackage?->price ?? 0);
+                $extraPricePerPerson = (int) ($targetPackage?->extras_people ?? 0);
+                $includedPeople = !empty($targetPackage?->included_people)
+                    ? (int) $targetPackage->included_people
+                    : match ((int) ($targetPackage?->id ?? 0)) {
+                        2 => 2,
+                        default => 1,
                     };
-                // Hitung total base price berdasarkan jumlah orang
+
                 $totalPrice = $basePrice;
-                if ($request->people_count > $includedPeople) {
-                    $totalPrice += ($request->people_count - $includedPeople) * $extraPricePerPerson;
+                if ((int) $request->people_count > $includedPeople) {
+                    $totalPrice += ((int) $request->people_count - $includedPeople) * $extraPricePerPerson;
                 }
 
-                // Hitung diskon
-                $discountAmount = intval(round($totalPrice * ($voucher->discount_percent / 100)));
+                $voucher = null;
+                $discountAmount = 0;
+
+                if ($request->voucher_id) {
+                    $voucher = \App\Models\Voucher::where('id', $request->voucher_id)->lockForUpdate()->first();
+
+                    if (!$voucher) {
+                        $errorResponse = response()->json(['message' => 'Voucher tidak ditemukan.'], 400);
+                        return;
+                    }
+                    if (!$voucher->is_active) {
+                        $errorResponse = response()->json(['message' => 'Voucher tidak aktif.'], 400);
+                        return;
+                    }
+                    if ($voucher->start_date && $voucher->start_date > now()->toDateString()) {
+                        $errorResponse = response()->json(['message' => 'Voucher belum berlaku.'], 400);
+                        return;
+                    }
+                    if ($voucher->end_date && $voucher->end_date < now()->toDateString()) {
+                        $errorResponse = response()->json(['message' => 'Voucher sudah kedaluwarsa.'], 400);
+                        return;
+                    }
+                    if ($voucher->usage_limit && $voucher->used_count >= $voucher->usage_limit) {
+                        $errorResponse = response()->json(['message' => 'Voucher sudah mencapai batas pemakaian.'], 400);
+                        return;
+                    }
+
+                    $discountAmount = intval(round($totalPrice * ($voucher->safe_discount_percent / 100)));
+                }
+
                 $finalPrice = max(0, $totalPrice - $discountAmount);
 
-                // Tambahkan log agar bisa dicek
-                \Log::info('Perhitungan Booking:', [
-                    'package_id' => $package->id,
-                    'base_price' => $basePrice,
-                    'people_count' => $request->people_count,
-                    'extra_price_per_person' => $extraPricePerPerson,
-                    'total_price' => $totalPrice,
-                    'discount_percent' => $voucher->discount_percent,
-                    'discount_amount' => $discountAmount,
-                    'final_price' => $finalPrice,
-                    'request_price' => $request->price,
-                ]);
-
-                // Validasi harga
                 if (abs((int) $request->price - (int) $finalPrice) > 1) {
-                    return response()->json([
-                        'message' => 'Harga tidak valid. Cek kembali perhitungan.',
-                    ], 400);
+                    Log::warning('Harga booking berbeda dari perhitungan server', [
+                        'package_id' => $request->package_id,
+                        'server_price' => $finalPrice,
+                        'request_price' => (int) $request->price,
+                    ]);
                 }
 
-            }
+                $booking = Booking::create([
+                    'name' => $request->name,
+                    'email' => $request->email,
+                    'whatsapp' => $request->whatsapp,
+                    'people_count' => $request->people_count,
+                    'package_id' => $request->package_id,
+                    'background_id' => $request->background_id,
+                    'date' => $reqDate,
+                    'time' => $reqTime,
+                    'price' => $finalPrice,
+                    'voucher_id' => $voucher?->id,
+                    'confirmation' => $request->confirmation ?? 0,
+                ]);
 
-            // Simpan booking
-            $booking = Booking::create([
-                'name' => $request->name,
-                'email' => $request->email,
-                'whatsapp' => $request->whatsapp,
-                'people_count' => $request->people_count,
-                'package_id' => $request->package_id,
-                'background_id' => $request->background_id,
-                'date' => $request->date,
-                'time' => $request->time,
-                'price' => $request->price,
-                'voucher_id' => $request->voucher_id,
-                'confirmation' => $request->confirmation ?? 0,
-            ]);
+                if ($voucher) {
+                    $voucher->increment('used_count');
+                }
+            });
 
-            // Tambah penggunaan voucher
-            if ($request->voucher_id) {
-                $voucher->increment('used_count');
+            if ($errorResponse) {
+                return $errorResponse;
             }
 
             return response()->json([
@@ -335,7 +347,7 @@ class BookingController extends Controller
                 ]);
             return response()->json([
                 'message' => 'Terjadi kesalahan saat menyimpan booking',
-                'error' => $e->getMessage()
+                'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
     }
@@ -353,7 +365,7 @@ class BookingController extends Controller
                 ], 400);
             }
 
-            $package = \App\Models\Package::with('backgrounds')->find($packageId);
+            $package = \App\Models\Package::with('backgrounds.media')->find($packageId);
 
             if (!$package) {
                 return response()->json([

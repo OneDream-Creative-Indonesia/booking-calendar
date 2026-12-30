@@ -48,8 +48,22 @@ class ListTicketings extends Page
                 return [];
             }
 
+            $groupNames = $this->getEventsProperty()
+                ->map(fn ($ev) => trim($ev->nama_event . ' - ' . $ev->tanggal_event))
+                ->filter()
+                ->push('Antrean Tanpa Event')
+                ->unique()
+                ->values()
+                ->all();
+
+            if (empty($groupNames)) {
+                return [];
+            }
+
             $map = [];
-            $rows = DB::table('albums')->get(['id', 'group_name', 'name']);
+            $rows = DB::table('albums')
+                ->whereIn('group_name', $groupNames)
+                ->get(['id', 'group_name', 'name']);
             foreach ($rows as $row) {
                 $group = trim((string) ($row->group_name ?? ''));
                 $name = trim((string) ($row->name ?? ''));
@@ -154,6 +168,8 @@ class ListTicketings extends Page
     // ==========================================
     public function exportCsv($eventId = null)
     {
+        abort_unless(auth()->user()?->can('view_any_ticketing'), 403, 'Anda tidak memiliki hak untuk export data.');
+
         $query = Ticketing::query();
         $namaEvent = 'Tanpa-Event';
         $event = null;
@@ -243,6 +259,8 @@ class ListTicketings extends Page
     // ==========================================
     public function panggilAntrean($ticketId)
     {
+        abort_unless(auth()->user()?->can('update_ticketing'), 403, 'Anda tidak memiliki hak untuk memanggil antrean.');
+
         $ticket = Ticketing::find($ticketId);
         
         if ($ticket) {

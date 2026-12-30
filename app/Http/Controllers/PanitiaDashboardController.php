@@ -239,9 +239,14 @@ class PanitiaDashboardController extends Controller
                 $totalAdd += $add;
                 $grandTotal += $subtotal;
 
+                $safeName = (string) ($ticket->nama ?? '');
+                if ($safeName !== '' && in_array($safeName[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                    $safeName = "'" . $safeName;
+                }
+
                 fputcsv($handle, [
                     $ticket->queue_number ?? '#' . $ticket->id,
-                    $ticket->nama,
+                    $safeName,
                     $orang,
                     $cetak,
                     $add,

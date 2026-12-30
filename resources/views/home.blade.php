@@ -124,7 +124,7 @@
     <div class="rise" style="animation-delay:.02s;margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#555;margin-bottom:10px">
         <a href="{{ url('/') }}" style="text-decoration:none;color:#1759CA;font-weight:800;font-size:15px;display:inline-flex;align-items:center;gap:6px" title="Kembali ke Beranda Snap Fun">
-          <img src="{{ asset('img/logo/logo-snapfun-160.webp') }}" alt="Snap Fun" width="28" height="20" style="height:20px;width:auto;object-fit:contain" onerror="this.style.display='none'">
+          <img src="{{ asset('img/logo/Logo Snapfun-01.png') }}" alt="Snap Fun" width="28" height="20" style="height:20px;width:auto;object-fit:contain" onerror="this.style.display='none'">
           <span>Snap Fun</span>
         </a>
         <span>Langkah <strong style="color:#111">1</strong> dari 4</span>
@@ -1728,11 +1728,24 @@
     try {
       const opRes = await fetch('/operational-hours');
       const opData = await opRes.json();
+      const dayNameToIdx = {
+        minggu: 0, sunday: 0,
+        senin: 1, monday: 1,
+        selasa: 2, tuesday: 2,
+        rabu: 3, wednesday: 3,
+        kamis: 4, thursday: 4,
+        jumat: 5, friday: 5,
+        sabtu: 6, saturday: 6,
+      };
       if (Array.isArray(opData)) {
         closedDays = opData.filter(d => Number(d.is_open) === 0).map(d => Number(d.day_of_week));
         opData.forEach(d => {
           operationalHoursMap[d.day_of_week] = d;
         });
+      } else if (opData && Array.isArray(opData.closed_days)) {
+        closedDays = opData.closed_days
+          .map(name => dayNameToIdx[String(name).trim().toLowerCase()])
+          .filter(idx => typeof idx === 'number');
       }
     } catch (e) {
       console.warn('Gagal mengambil jam operasional:', e);

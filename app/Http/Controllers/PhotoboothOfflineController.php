@@ -86,6 +86,9 @@ class PhotoboothOfflineController extends Controller
         $failed = [];
         $postTasks = [];
 
+        $hasBgChoiceColumn = Schema::hasColumn('ticketings', 'bg_choice');
+        $hasAlbumsTable = Schema::hasTable('albums');
+
         foreach ($records as $raw) {
             $clientUid = trim((string) ($raw['client_uid'] ?? ''));
             if ($clientUid === '') {
@@ -165,9 +168,15 @@ class PhotoboothOfflineController extends Controller
                     $isFoto,
                     $isPrint,
                     $txType,
+                    $hasBgChoiceColumn,
                     $clientUid,
                     $createdAt
                 ) {
+                    if ($eventId) {
+                        // Lock parent event row so concurrent first-ticket inserts cannot collide on SF001
+                        DB::table('events')->where('id', $eventId)->lockForUpdate()->first(['id']);
+                    }
+
                     $q = DB::table('ticketings');
                     if ($eventId) {
                         $q->where('event_id', $eventId);
@@ -212,7 +221,7 @@ class PhotoboothOfflineController extends Controller
                         'updated_at' => now(),
                     ];
 
-                    if (Schema::hasColumn('ticketings', 'bg_choice')) {
+                    if ($hasBgChoiceColumn) {
                         $data['bg_choice'] = $bgChoice;
                     }
 
@@ -240,7 +249,7 @@ class PhotoboothOfflineController extends Controller
                     }
                 }
 
-                if (Schema::hasTable('albums')) {
+                if ($hasAlbumsTable) {
                     $existingAlbum = DB::table('albums')->where('id', $albumId)->first();
                     if (!$existingAlbum) {
                         DB::table('albums')->insert([

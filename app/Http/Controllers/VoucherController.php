@@ -8,10 +8,31 @@ use Illuminate\Http\JsonResponse;
 
 class VoucherController extends Controller
 {
-   public function getVoucher(Request $request)
+   public function getVoucher(Request $request): JsonResponse
     {
-    $vouchers = Voucher::all(); // atau bisa pakai paginate() kalau banyak banget
-            return response()->json($vouchers);
+        $code = trim((string) ($request->query('code') ?? $request->query('code_voucher') ?? ''));
+        if ($code === '') {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Masukkan kode voucher terlebih dahulu.',
+            ], 422);
+        }
+
+        $voucher = Voucher::where('code_voucher', $code)->first();
+        if (!$voucher || !$voucher->isValid()) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Kode voucher tidak ditemukan, tidak aktif, atau sudah kedaluwarsa.',
+            ], 404);
+        }
+
+        return response()->json([
+            'valid' => true,
+            'id' => $voucher->id,
+            'code_voucher' => $voucher->code_voucher,
+            'discount_percent' => (float) $voucher->safe_discount_percent,
+            'message' => 'Voucher berhasil diterapkan!',
+        ]);
     }
     /**
      * Check voucher validity
@@ -45,8 +66,8 @@ class VoucherController extends Controller
                 'data' => [
                     'id' => $voucher->id,
                     'code_voucher' => $voucher->code_voucher,
-                    'discount_percent' => $voucher->safe_discount_percent,
-                    'discount_formatted' => 'Rp ' . number_format($voucher->discount_price, 0, ',', '.')
+                    'discount_percent' => (float) $voucher->safe_discount_percent,
+                    'discount_formatted' => rtrim(rtrim(number_format($voucher->safe_discount_percent, 2, '.', ''), '0'), '.') . '%',
                 ]
             ]);
 
@@ -119,9 +140,9 @@ class VoucherController extends Controller
             $booking = \App\Models\Booking::find($request->booking_id);
 
             if ($booking->voucher_id) {
-                // Decrement usage count
+                // Decrement usage count safely (prevent negative)
                 $voucher = Voucher::find($booking->voucher_id);
-                if ($voucher) {
+                if ($voucher && $voucher->used_count > 0) {
                     $voucher->decrement('used_count');
                 }
             }
