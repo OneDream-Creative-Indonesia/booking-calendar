@@ -243,6 +243,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/api/admin/create-folder', [\App\Http\Controllers\AdminFrameController::class, 'createFolder']);
     Route::delete('/api/admin/delete-folder/{id}', [\App\Http\Controllers\AdminFrameController::class, 'deleteFolder']);
     Route::post('/api/admin/save-frame', [\App\Http\Controllers\AdminFrameController::class, 'saveFrame']);
+    Route::post('/api/admin/ai-chat', function (Request $request) {
+        abort_unless(auth()->user()?->hasRole('super_admin'), 403);
+        $question = trim((string) $request->input('question', ''));
+        if ($question === '') {
+            return response()->json(['answer' => 'Masukkan pertanyaan terlebih dahulu.'], 422);
+        }
+        return response()->json([
+            'answer' => app(\App\Services\SnapFunAiService::class)->answer($question),
+        ]);
+    })->middleware('throttle:30,1');
 });
 
 Route::prefix('photo-link')->name('photo-link.')->group(function () {

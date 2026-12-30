@@ -24,8 +24,6 @@
             </label>
             <x-filament::button wire:click="pullData" icon="heroicon-m-cloud-arrow-down">Tarik Data</x-filament::button>
 
-            <div class="mx-1 hidden h-9 w-px bg-gray-200 dark:bg-gray-700 md:block"></div>
-
             <label class="text-sm">
                 <span class="block mb-1 font-medium">Dari Tanggal</span>
                 <x-filament::input.wrapper>
@@ -48,46 +46,54 @@
         </div>
     </x-filament::section>
 
-    {{-- Infografis Visual (Chart.js) --}}
+    {{-- Infografis Visual (Chart.js dengan ukuran eksplisit agar tidak collapse) --}}
     @if($showInfographic)
         @php
             $info = $this->getInfographic();
             $chartData = $this->getChartData();
         @endphp
         <x-filament::section heading="Infografis {{ $this->getPeriodLabel() }}" collapsible>
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
                 @foreach([
-                    ['Total Pengunjung', number_format($info['visitors'], 0, ',', '.') . ' orang', 'text-blue-600'],
-                    ['Jumlah Booking', number_format($info['bookings'], 0, ',', '.'), 'text-indigo-600'],
-                    ['Total Pendapatan', \App\Services\BookingReportService::rupiah($info['revenue']), 'text-emerald-600'],
-                    ['Dibatalkan', number_format($info['cancelled'], 0, ',', '.'), 'text-rose-600'],
-                ] as [$label, $value, $colorClass])
-                    <div class="p-4 rounded-xl ring-1 ring-gray-950/5 dark:ring-white/10">
-                        <div class="text-xs text-gray-500">{{ $label }}</div>
-                        <div class="mt-1 text-xl font-bold {{ $colorClass }}">{{ $value }}</div>
+                    ['Total Pengunjung', number_format($info['visitors'], 0, ',', '.') . ' orang', '#1759CA'],
+                    ['Jumlah Booking', number_format($info['bookings'], 0, ',', '.'), '#4F46E5'],
+                    ['Total Pendapatan', \App\Services\BookingReportService::rupiah($info['revenue']), '#059669'],
+                    ['Dibatalkan', number_format($info['cancelled'], 0, ',', '.'), '#E11D48'],
+                ] as [$label, $value, $colorHex])
+                    <div style="padding:16px;border-radius:12px;border:1px solid rgba(128,128,128,0.2);">
+                        <div style="font-size:12px;color:#6b7280;">{{ $label }}</div>
+                        <div style="margin-top:4px;font-size:20px;font-weight:700;color:{{ $colorHex }};">{{ $value }}</div>
                     </div>
                 @endforeach
             </div>
 
-            <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2" wire:ignore x-data="eStatementCharts(@js($chartData))" x-init="init()" x-on:e-statement-charts-updated.window="update($event.detail.data)">
-                <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700 lg:col-span-2">
-                    <h4 class="mb-3 text-sm font-semibold">Tren Pendapatan & Jumlah Booking Harian</h4>
-                    <div class="relative h-64">
-                        <canvas x-ref="trendCanvas"></canvas>
+            <div
+                wire:ignore
+                x-data="eStatementCharts(@js($chartData))"
+                x-init="init()"
+                x-on:e-statement-charts-updated.window="update($event.detail.data)"
+                style="margin-top:20px;display:flex;flex-direction:column;gap:20px;"
+            >
+                <div style="padding:16px;border-radius:12px;border:1px solid rgba(128,128,128,0.22);">
+                    <div style="margin-bottom:10px;font-size:14px;font-weight:600;">Tren Pendapatan &amp; Jumlah Booking Harian</div>
+                    <div style="position:relative;width:100%;height:280px;">
+                        <canvas x-ref="trendCanvas" style="width:100%;height:280px;display:block;"></canvas>
                     </div>
                 </div>
 
-                <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-                    <h4 class="mb-3 text-sm font-semibold">Proporsi Paket Dipilih</h4>
-                    <div class="relative h-64">
-                        <canvas x-ref="pkgCanvas"></canvas>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;">
+                    <div style="padding:16px;border-radius:12px;border:1px solid rgba(128,128,128,0.22);">
+                        <div style="margin-bottom:10px;font-size:14px;font-weight:600;">Proporsi Paket Dipilih</div>
+                        <div style="position:relative;width:100%;height:270px;">
+                            <canvas x-ref="pkgCanvas" style="width:100%;height:270px;display:block;"></canvas>
+                        </div>
                     </div>
-                </div>
 
-                <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-                    <h4 class="mb-3 text-sm font-semibold">Background Terfavorit</h4>
-                    <div class="relative h-64">
-                        <canvas x-ref="bgCanvas"></canvas>
+                    <div style="padding:16px;border-radius:12px;border:1px solid rgba(128,128,128,0.22);">
+                        <div style="margin-bottom:10px;font-size:14px;font-weight:600;">Background Terfavorit</div>
+                        <div style="position:relative;width:100%;height:270px;">
+                            <canvas x-ref="bgCanvas" style="width:100%;height:270px;display:block;"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -98,96 +104,135 @@
             <script>
                 function eStatementCharts(initialData) {
                     return {
-                        data: initialData,
+                        data: initialData || {},
                         trendChart: null,
                         pkgChart: null,
                         bgChart: null,
+                        palette: ['#1759CA', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6', '#06B6D4', '#EF4444', '#64748B'],
                         init() {
-                            const wait = () => {
+                            const tryRender = () => {
                                 if (typeof Chart === 'undefined') {
-                                    setTimeout(wait, 100);
+                                    setTimeout(tryRender, 120);
                                     return;
                                 }
-                                this.render();
+                                requestAnimationFrame(() => this.render());
                             };
-                            wait();
+                            tryRender();
                         },
-                        palette: ['#1759CA', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6', '#06B6D4', '#EF4444', '#64748B'],
                         render() {
-                            if (this.trendChart) this.trendChart.destroy();
-                            if (this.pkgChart) this.pkgChart.destroy();
-                            if (this.bgChart) this.bgChart.destroy();
+                            if (this.trendChart) { this.trendChart.destroy(); this.trendChart = null; }
+                            if (this.pkgChart) { this.pkgChart.destroy(); this.pkgChart = null; }
+                            if (this.bgChart) { this.bgChart.destroy(); this.bgChart = null; }
+
+                            const trendLabels = Array.isArray(this.data.trendLabels) ? this.data.trendLabels : [];
+                            const trendRevenue = (this.data.trendRevenue || []).map(Number);
+                            const trendCount = (this.data.trendCount || []).map(Number);
+                            const pkgLabels = Array.isArray(this.data.pkgLabels) ? this.data.pkgLabels : [];
+                            const pkgValues = (this.data.pkgValues || []).map(Number);
+                            const bgLabels = Array.isArray(this.data.bgLabels) ? this.data.bgLabels : [];
+                            const bgValues = (this.data.bgValues || []).map(Number);
 
                             if (this.$refs.trendCanvas) {
-                                this.trendChart = new Chart(this.$refs.trendCanvas, {
+                                this.trendChart = new Chart(this.$refs.trendCanvas.getContext('2d'), {
                                     type: 'bar',
                                     data: {
-                                        labels: this.data.trendLabels || [],
+                                        labels: trendLabels,
                                         datasets: [
                                             {
                                                 label: 'Pendapatan (Rp)',
-                                                data: this.data.trendRevenue || [],
-                                                backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                                                data: trendRevenue,
+                                                backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                                borderColor: '#059669',
+                                                borderWidth: 1,
                                                 borderRadius: 6,
+                                                minBarLength: 4,
                                                 yAxisID: 'y',
+                                                order: 2,
                                             },
                                             {
                                                 label: 'Jumlah Booking',
-                                                data: this.data.trendCount || [],
+                                                data: trendCount,
                                                 type: 'line',
                                                 borderColor: '#1759CA',
                                                 backgroundColor: '#1759CA',
+                                                borderWidth: 2.5,
+                                                pointRadius: 4,
+                                                pointHoverRadius: 6,
                                                 tension: 0.3,
+                                                fill: false,
                                                 yAxisID: 'y1',
+                                                order: 1,
                                             },
                                         ],
                                     },
                                     options: {
                                         responsive: true,
                                         maintainAspectRatio: false,
+                                        animation: { duration: 350 },
                                         interaction: { mode: 'index', intersect: false },
                                         scales: {
-                                            y: { type: 'linear', position: 'left', beginAtZero: true },
-                                            y1: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } },
+                                            y: {
+                                                type: 'linear',
+                                                position: 'left',
+                                                beginAtZero: true,
+                                                ticks: {
+                                                    callback: (v) => 'Rp ' + Number(v).toLocaleString('id-ID'),
+                                                },
+                                            },
+                                            y1: {
+                                                type: 'linear',
+                                                position: 'right',
+                                                beginAtZero: true,
+                                                ticks: { precision: 0 },
+                                                grid: { drawOnChartArea: false },
+                                            },
                                         },
                                     },
                                 });
                             }
 
                             if (this.$refs.pkgCanvas) {
-                                this.pkgChart = new Chart(this.$refs.pkgCanvas, {
+                                this.pkgChart = new Chart(this.$refs.pkgCanvas.getContext('2d'), {
                                     type: 'doughnut',
                                     data: {
-                                        labels: this.data.pkgLabels || [],
+                                        labels: pkgLabels.length ? pkgLabels : ['Belum ada data'],
                                         datasets: [{
-                                            data: this.data.pkgValues || [],
-                                            backgroundColor: this.palette,
+                                            data: pkgValues.length ? pkgValues : [1],
+                                            backgroundColor: pkgValues.length ? this.palette : ['#d1d5db'],
+                                            borderWidth: 2,
                                         }],
                                     },
                                     options: {
                                         responsive: true,
                                         maintainAspectRatio: false,
-                                        plugins: { legend: { position: 'bottom' } },
+                                        animation: { duration: 350 },
+                                        plugins: {
+                                            legend: { position: 'bottom' },
+                                        },
                                     },
                                 });
                             }
 
                             if (this.$refs.bgCanvas) {
-                                this.bgChart = new Chart(this.$refs.bgCanvas, {
+                                this.bgChart = new Chart(this.$refs.bgCanvas.getContext('2d'), {
                                     type: 'bar',
                                     data: {
-                                        labels: this.data.bgLabels || [],
+                                        labels: bgLabels.length ? bgLabels : ['Belum ada data'],
                                         datasets: [{
                                             label: 'Dipilih (booking)',
-                                            data: this.data.bgValues || [],
+                                            data: bgValues.length ? bgValues : [0],
                                             backgroundColor: 'rgba(245, 158, 11, 0.85)',
+                                            borderColor: '#D97706',
+                                            borderWidth: 1,
                                             borderRadius: 6,
+                                            minBarLength: 4,
                                         }],
                                     },
                                     options: {
                                         indexAxis: 'y',
                                         responsive: true,
                                         maintainAspectRatio: false,
+                                        animation: { duration: 350 },
                                         plugins: { legend: { display: false } },
                                         scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
                                     },
@@ -196,7 +241,7 @@
                         },
                         update(newData) {
                             this.data = newData || this.data;
-                            this.render();
+                            requestAnimationFrame(() => this.render());
                         },
                     };
                 }
