@@ -228,6 +228,10 @@ class PhotoboothOfflineController extends Controller
                     $insertedId = DB::table('ticketings')->insertGetId($data);
                 });
 
+                if ($cetak > 0) {
+                    \App\Services\InventoryPrintSyncService::syncByScope('event', $cetak);
+                }
+
                 // Pastikan record album tersimpan dengan album_id yang sama persis seperti di QR Code offline
                 $angkaAntrean = (int) preg_replace('/\D+/', '', (string) $assignedQueue);
                 $nomorFormat = str_pad((string) $angkaAntrean, 2, '0', STR_PAD_LEFT);

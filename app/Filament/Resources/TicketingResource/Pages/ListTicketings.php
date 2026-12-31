@@ -160,6 +160,13 @@ class ListTicketings extends Page
             DB::table('ticketings')
                 ->where('id', $ticketId)
                 ->update([$column => $newValue]);
+
+            if ($column === 'cetak') {
+                $delta = $newValue - $currentValue;
+                if ($delta !== 0) {
+                    \App\Services\InventoryPrintSyncService::syncByScope('event', $delta);
+                }
+            }
         }
     }
 

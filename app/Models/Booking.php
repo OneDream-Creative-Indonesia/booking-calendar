@@ -14,15 +14,22 @@ class Booking extends Model
     protected $casts = [
         'price' => 'decimal:2',
         'price_notes' => 'decimal:2',
+        'people_count' => 'integer',
+        'print_count' => 'integer',
         'confirmation' => 'boolean',
         'dashboard_archived_at' => 'datetime',
     ];
 
-    protected $fillable = ['name', 'whatsapp', 'people_count', 'date', 'time', 'package', 'package_id','email','confirmation','status', 'background_id','price', 'voucher_code', 'voucher_id', 'keychain_notes', 'price_notes', 'dashboard_archived_at'];
+    protected $fillable = ['name', 'whatsapp', 'people_count', 'print_count', 'date', 'time', 'package', 'package_id','email','confirmation','status', 'background_id','price', 'voucher_code', 'voucher_id', 'keychain_notes', 'price_notes', 'dashboard_archived_at'];
 
     protected static function booted(): void
     {
         static::created(function (self $booking) {
+            $initialPrints = (int) ($booking->print_count ?? 0);
+            if ($initialPrints > 0) {
+                \App\Services\InventoryPrintSyncService::syncByScope('studio', $initialPrints);
+            }
+
             $bookingId = $booking->id;
 
             dispatch(function () use ($bookingId) {
@@ -44,6 +51,45 @@ class Booking extends Model
                 }
             })->afterResponse();
         });
+
+        static::updated(function (self $booking) {
+            if ($booking->wasChanged('print_count')) {
+                $old = (int) $booking->getOriginal('print_count');
+                $new = (int) ($booking->print_count ?? 0);
+                $delta = $new - $old;
+                if ($delta !== 0) {
+                    \App\Services\InventoryPrintSyncService::syncByScope('studio', $delta);
+                }
+            }
+        });
+
+        static::deleted(function (self $booking) {
+            $prints = (int) ($booking->print_count ?? 0);
+            if ($prints > 0) {
+                \App\Services\InventoryPrintSyncService::syncByScope('studio', -$prints);
+            }
+        });
+    }
+
+    public static function ensurePrintCountColumn(): bool
+    {
+        static $hasCol = null;
+        if ($hasCol !== null) {
+            return $hasCol;
+        }
+        try {
+            if (!Schema::hasTable('bookings')) {
+                return $hasCol = false;
+            }
+            if (!Schema::hasColumn('bookings', 'print_count')) {
+                Schema::table('bookings', function ($table) {
+                    $table->unsignedInteger('print_count')->default(0)->after('people_count');
+                });
+            }
+            return $hasCol = true;
+        } catch (\Throwable $e) {
+            return $hasCol = false;
+        }
     }
 
     public static function ensureArchiveColumn(): bool

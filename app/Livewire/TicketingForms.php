@@ -283,6 +283,10 @@ class TicketingForms extends Component implements HasForms
 
                 $insertedId = DB::table('ticketings')->insertGetId($validate);
             });
+
+            if ((int) ($validate['cetak'] ?? 0) > 0) {
+                \App\Services\InventoryPrintSyncService::syncByScope('event', (int) $validate['cetak']);
+            }
             
             $angkaAntrean = (int) str_replace('SF', '', $newNumber);
             $nomorFormat = str_pad($angkaAntrean, 2, '0', STR_PAD_LEFT);

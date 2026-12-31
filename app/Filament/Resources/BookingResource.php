@@ -76,6 +76,13 @@ class BookingResource extends Resource
                     })
                     ->required(),
 
+                Forms\Components\TextInput::make('print_count')
+                    ->label('Jumlah Cetak')
+                    ->helperText('Otomatis mengurangi stok Kertas & Plastik dengan catatan "studio" di Inventori.')
+                    ->numeric()
+                    ->minValue(0)
+                    ->default(0),
+
                 Forms\Components\DatePicker::make('date')
                     ->label('Tanggal')
                     ->required(),
@@ -245,6 +252,8 @@ class BookingResource extends Resource
 
     public static function table(Table $table): Table
     {
+        Booking::ensurePrintCountColumn();
+
         return $table
             ->columns([
                 TextColumn::make('name')->sortable()->searchable()->label('Nama'),
@@ -257,6 +266,12 @@ class BookingResource extends Resource
                 TextColumn::make('background.name')->sortable()->searchable()->label('Background')
                     ->getStateUsing(fn ($record) => $record->background?->name ?? '-'),
                 TextColumn::make('people_count')->sortable()->label('Jumlah Orang'),
+                TextColumn::make('print_count')
+                    ->label('Jumlah Cetak')
+                    ->badge()
+                    ->color(fn ($state) => (int) $state > 0 ? 'info' : 'gray')
+                    ->default(0)
+                    ->sortable(),
                 TextColumn::make('date')->sortable()->label('Tanggal')->date('d M Y'),
                 TextColumn::make('time')->sortable()->label('Jam')->time('H:i'),
                 
@@ -367,6 +382,29 @@ class BookingResource extends Resource
                 //
             ])
             ->actions([
+                Tables\Actions\Action::make('dec_print')
+                    ->label('-')
+                    ->tooltip('Kurangi jumlah cetak (kembalikan stok kertas & plastik studio)')
+                    ->button()
+                    ->size('xs')
+                    ->color('gray')
+                    ->disabled(fn (Booking $record) => (int) ($record->print_count ?? 0) <= 0)
+                    ->action(function (Booking $record) {
+                        Booking::ensurePrintCountColumn();
+                        $newCount = max(0, (int) ($record->print_count ?? 0) - 1);
+                        $record->update(['print_count' => $newCount]);
+                    }),
+                Tables\Actions\Action::make('inc_print')
+                    ->label('+')
+                    ->tooltip('Tambah jumlah cetak (kurangi stok kertas & plastik studio)')
+                    ->button()
+                    ->size('xs')
+                    ->color('primary')
+                    ->action(function (Booking $record) {
+                        Booking::ensurePrintCountColumn();
+                        $newCount = ((int) ($record->print_count ?? 0)) + 1;
+                        $record->update(['print_count' => $newCount]);
+                    }),
                 EditAction::make(),
                 DeleteAction::make(),
             ])
