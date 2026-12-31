@@ -12,7 +12,14 @@ class InventoryPrintSyncService
     /**
      * Sesuaikan stok Kertas & Plastik di Inventori ERP berdasarkan selisih jumlah cetak.
      *
-     * @param string $scope  'studio' (dari Booking) atau 'event' (dari Registrasi/Ticketing)
+     * Aturan:
+     * - Scope 'studio' (Booking): Kertas & Plastik dikurangi 1:1 sesuai jumlah cetak.
+     * - Scope 'event' (Registrasi/Ticketing):
+     *   - Plastik dikurangi 1:1 per strip.
+     *   - Kertas (4R) dikurangi 1 lembar setiap 2 strip (intdiv(total_strip, 2)),
+     *     dihitung dari selisih total strip sebelum vs sesudah mutasi agar akurat saat +/- 1 strip.
+     *
+     * @param string $scope  'studio' atau 'event'
      * @param int    $delta  > 0 mengurangi stok, < 0 mengembalikan stok
      */
     public static function syncByScope(string $scope, int $delta): void
@@ -32,6 +39,15 @@ class InventoryPrintSyncService
             }
 
             DB::transaction(function () use ($scopeKey, $delta) {
+                $paperDelta = $delta;
+
+                if ($scopeKey === 'event' && Schema::hasTable('ticketings')) {
+                    // Mutasi pada ticketings sudah disimpan saat syncByScope dipanggil
+                    $currentTotalStrips = (int) DB::table('ticketings')->sum('cetak');
+                    $previousTotalStrips = max(0, $currentTotalStrips - $delta);
+                    $paperDelta = intdiv($currentTotalStrips, 2) - intdiv($previousTotalStrips, 2);
+                }
+
                 $items = ErpInventory::query()
                     ->whereRaw("LOWER(COALESCE(notes, '')) LIKE ?", ['%' . $scopeKey . '%'])
                     ->where(function ($q) {
@@ -42,7 +58,15 @@ class InventoryPrintSyncService
                     ->get(['id', 'name', 'stock']);
 
                 foreach ($items as $item) {
-                    $newStock = max(0, (int) $item->stock - $delta);
+                    $nameLower = mb_strtolower((string) $item->name, 'UTF-8');
+                    $isPaper = str_contains($nameLower, 'kertas');
+                    $applyDelta = ($scopeKey === 'event' && $isPaper) ? $paperDelta : $delta;
+
+                    if ($applyDelta === 0) {
+                        continue;
+                    }
+
+                    $newStock = max(0, (int) $item->stock - $applyDelta);
                     if ($newStock !== (int) $item->stock) {
                         DB::table('erp_inventories')
                             ->where('id', $item->id)
