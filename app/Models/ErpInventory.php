@@ -32,6 +32,18 @@ class ErpInventory extends Model
                 $model->code = 'INV-' . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
             }
         });
+
+        static::updated(function (self $model) {
+            if ($model->wasChanged('stock')) {
+                $oldStock = (int) $model->getOriginal('stock');
+                $newStock = (int) $model->stock;
+                $minStock = (int) $model->min_stock;
+
+                if ($oldStock > $minStock && $newStock <= $minStock) {
+                    \App\Services\InventoryPrintSyncService::sendLowStockAlert($model->id, $oldStock, 'edit manual inventori');
+                }
+            }
+        });
     }
 
     public function category()

@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Filament\Pages\BookingNotificationSettings;
+use App\Mail\LowInventoryAlertMail;
 use App\Models\ErpInventory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 
 class InventoryPrintSyncService
@@ -18,6 +21,9 @@ class InventoryPrintSyncService
      *   - Plastik dikurangi 1:1 per strip.
      *   - Kertas (4R) dikurangi 1 lembar setiap 2 strip (intdiv(total_strip, 2)),
      *     dihitung dari selisih total strip sebelum vs sesudah mutasi agar akurat saat +/- 1 strip.
+     *
+     * Jika stok baru melewati batas minimum (sebelumnya > min_stock, sekarang <= min_stock),
+     * kirim email peringatan otomatis ke daftar email Notifikasi Booking.
      *
      * @param string $scope  'studio' atau 'event'
      * @param int    $delta  > 0 mengurangi stok, < 0 mengembalikan stok
@@ -33,12 +39,14 @@ class InventoryPrintSyncService
             return;
         }
 
+        $alertsToSend = [];
+
         try {
             if (!Schema::hasTable('erp_inventories')) {
                 return;
             }
 
-            DB::transaction(function () use ($scopeKey, $delta) {
+            DB::transaction(function () use ($scopeKey, $delta, &$alertsToSend) {
                 $paperDelta = $delta;
 
                 if ($scopeKey === 'event' && Schema::hasTable('ticketings')) {
@@ -55,7 +63,7 @@ class InventoryPrintSyncService
                           ->orWhereRaw('LOWER(name) LIKE ?', ['%plastik%']);
                     })
                     ->lockForUpdate()
-                    ->get(['id', 'name', 'stock']);
+                    ->get(['id', 'name', 'stock', 'min_stock']);
 
                 foreach ($items as $item) {
                     $nameLower = mb_strtolower((string) $item->name, 'UTF-8');
@@ -66,19 +74,59 @@ class InventoryPrintSyncService
                         continue;
                     }
 
-                    $newStock = max(0, (int) $item->stock - $applyDelta);
-                    if ($newStock !== (int) $item->stock) {
+                    $oldStock = (int) $item->stock;
+                    $minStock = (int) $item->min_stock;
+                    $newStock = max(0, $oldStock - $applyDelta);
+
+                    if ($newStock !== $oldStock) {
                         DB::table('erp_inventories')
                             ->where('id', $item->id)
                             ->update([
                                 'stock' => $newStock,
                                 'updated_at' => now(),
                             ]);
+
+                        // Kirim email hanya saat stok baru menyentuh / melewati batas minimum
+                        if ($oldStock > $minStock && $newStock <= $minStock) {
+                            $alertsToSend[] = [
+                                'id' => (int) $item->id,
+                                'previous_stock' => $oldStock,
+                            ];
+                        }
                     }
                 }
             });
         } catch (\Throwable $e) {
             Log::warning("Gagal sinkron stok inventori ({$scopeKey}, delta={$delta}): " . $e->getMessage());
         }
+
+        foreach ($alertsToSend as $alert) {
+            self::sendLowStockAlert($alert['id'], $alert['previous_stock'], 'cetak ' . $scopeKey);
+        }
+    }
+
+    /**
+     * Kirim email peringatan stok minimum di background ke email Notifikasi Booking.
+     */
+    public static function sendLowStockAlert(int $inventoryId, int $previousStock, string $source = 'sistem'): void
+    {
+        dispatch(function () use ($inventoryId, $previousStock, $source) {
+            try {
+                $config = BookingNotificationSettings::getConfig();
+                if (empty($config['enabled']) || empty($config['emails'])) {
+                    return;
+                }
+
+                $inventory = ErpInventory::find($inventoryId);
+                if (!$inventory) {
+                    return;
+                }
+
+                Mail::to($config['emails'])
+                    ->send(new LowInventoryAlertMail($inventory, $previousStock, $source));
+            } catch (\Throwable $e) {
+                Log::warning('Gagal kirim email peringatan stok minimum: ' . $e->getMessage());
+            }
+        })->afterResponse();
     }
 }
