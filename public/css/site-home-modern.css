@@ -140,6 +140,10 @@
 }
 
 .pr-fan-card {
+    --tx: 0px;
+    --ty: 0px;
+    --rot: 0deg;
+    --sc: 1;
     position: absolute;
     width: 196px;
     height: 248px;
@@ -148,8 +152,10 @@
     background: #fff;
     box-shadow: 0 22px 44px rgba(15, 23, 42, 0.14);
     border: 5px solid #fff;
-    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), z-index 0s, box-shadow 0.35s ease;
-    animation: prFanIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform: translate3d(var(--tx), var(--ty), 0) scale(var(--sc)) rotate(var(--rot));
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease;
+    animation: prFanIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    will-change: transform, opacity;
 }
 
 .pr-fan-card img {
@@ -160,21 +166,27 @@
     display: block;
 }
 
-.pr-fan-card.c1 { transform: translateX(-270px) translateY(22px) rotate(-13deg); z-index: 1; animation-delay: 0.08s; }
-.pr-fan-card.c2 { transform: translateX(-140px) translateY(6px) rotate(-6deg); z-index: 2; animation-delay: 0.14s; }
-.pr-fan-card.c3 { transform: translateX(0) translateY(-10px) rotate(0deg) scale(1.06); z-index: 4; animation-delay: 0.04s; }
-.pr-fan-card.c4 { transform: translateX(140px) translateY(6px) rotate(6deg); z-index: 2; animation-delay: 0.18s; }
-.pr-fan-card.c5 { transform: translateX(270px) translateY(22px) rotate(13deg); z-index: 1; animation-delay: 0.24s; }
+.pr-fan-card.c1 { --tx: -270px; --ty: 22px; --rot: -13deg; --sc: 1; z-index: 1; animation-delay: 0.08s; }
+.pr-fan-card.c2 { --tx: -140px; --ty: 6px; --rot: -6deg; --sc: 1; z-index: 2; animation-delay: 0.14s; }
+.pr-fan-card.c3 { --tx: 0px; --ty: -10px; --rot: 0deg; --sc: 1.06; z-index: 4; animation-delay: 0.02s; }
+.pr-fan-card.c4 { --tx: 140px; --ty: 6px; --rot: 6deg; --sc: 1; z-index: 2; animation-delay: 0.18s; }
+.pr-fan-card.c5 { --tx: 270px; --ty: 22px; --rot: 13deg; --sc: 1; z-index: 1; animation-delay: 0.24s; }
 
 .pr-fan-card:hover {
     z-index: 10 !important;
-    transform: translateY(-22px) scale(1.1) rotate(0deg) !important;
+    transform: translate3d(var(--tx), calc(var(--ty) - 22px), 0) scale(1.1) rotate(0deg);
     box-shadow: 0 30px 60px rgba(15, 23, 42, 0.22);
 }
 
 @keyframes prFanIn {
-    0% { opacity: 0; transform: translateX(0) translateY(40px) scale(0.72) rotate(0deg); }
-    100% { opacity: 1; }
+    0% {
+        opacity: 0;
+        transform: translate3d(0px, 44px, 0) scale(0.72) rotate(0deg);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(var(--tx), var(--ty), 0) scale(var(--sc)) rotate(var(--rot));
+    }
 }
 
 .pr-sticker {
@@ -604,11 +616,11 @@
 @media (max-width: 900px) {
     .pr-fan-stage { height: 210px; max-width: 100%; overflow: hidden; }
     .pr-fan-card { width: 112px; height: 148px; border-radius: 16px; border-width: 3px; }
-    .pr-fan-card.c1 { transform: translateX(-96px) translateY(16px) rotate(-12deg); }
-    .pr-fan-card.c2 { transform: translateX(-50px) translateY(4px) rotate(-6deg); }
-    .pr-fan-card.c3 { transform: translateX(0) translateY(-6px) scale(1.06); }
-    .pr-fan-card.c4 { transform: translateX(50px) translateY(4px) rotate(6deg); }
-    .pr-fan-card.c5 { transform: translateX(96px) translateY(16px) rotate(12deg); }
+    .pr-fan-card.c1 { --tx: -96px; --ty: 16px; --rot: -12deg; --sc: 1; }
+    .pr-fan-card.c2 { --tx: -50px; --ty: 4px; --rot: -6deg; --sc: 1; }
+    .pr-fan-card.c3 { --tx: 0px; --ty: -6px; --rot: 0deg; --sc: 1.06; }
+    .pr-fan-card.c4 { --tx: 50px; --ty: 4px; --rot: 6deg; --sc: 1; }
+    .pr-fan-card.c5 { --tx: 96px; --ty: 16px; --rot: 12deg; --sc: 1; }
     .pr-sticker.s1 { left: 10px; top: 4px; font-size: 0.7rem; padding: 5px 11px; }
     .pr-sticker.s2 { right: 10px; top: 4px; font-size: 0.7rem; padding: 5px 11px; }
     .pr-sticker.s3 { display: none; }

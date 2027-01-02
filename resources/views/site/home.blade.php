@@ -39,7 +39,7 @@
 @endphp
 
 @section('preload')
-    <link rel="stylesheet" href="{{ asset('css/site-home-modern.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/site-home-modern.css') }}?v=4">
     <link rel="preload" as="image" href="{{ $fanPhotos[2]['url'] ?? asset('img/Pinpin-01.png') }}" fetchpriority="high">
 @endsection
 
