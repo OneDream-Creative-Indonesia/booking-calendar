@@ -26,6 +26,15 @@
     @yield('preload')
     <link href="https://fonts.googleapis.com/css2?family=Sniglet:wght@400;800&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/site.css') }}?v=5">
+    <style>
+        .cf-modal-backdrop { z-index: 9999 !important; }
+        body.sf-modal-open .wa-float { display: none !important; }
+        .cf-modal .f select, .cf-modal .f input[type="date"] { height: 44px; }
+        footer { padding-bottom: 84px !important; }
+        @media (max-width: 768px) {
+            .wa-float { right: 14px !important; bottom: 14px !important; padding: 10px 14px !important; font-size: .82rem !important; }
+        }
+    </style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"></noscript>
 </head>
@@ -168,7 +177,7 @@
             </div>
             <div class="f">
                 <label for="cf_theme">Tema / Konsep Custom Frame *</label>
-                <input id="cf_theme" name="frame_theme" placeholder="cth: Birthday, Graduation, Idol/Fandom, Anniversary, Geng Bestie" required>
+                <input id="cf_theme" name="frame_theme" placeholder="cth: Birthday, Graduation, Anniversary" required>
             </div>
             <div class="f">
                 <label for="cf_text">Tulisan / Judul yang Ingin Dimasukkan di Frame</label>
@@ -198,6 +207,7 @@ function openCustomFrameModal() {
     var m = document.getElementById('customFrameModal');
     if (m) {
         m.classList.add('open');
+        document.body.classList.add('sf-modal-open');
         document.body.style.overflow = 'hidden';
     }
 }
@@ -205,6 +215,7 @@ function closeCustomFrameModal() {
     var m = document.getElementById('customFrameModal');
     if (m) {
         m.classList.remove('open');
+        document.body.classList.remove('sf-modal-open');
         document.body.style.overflow = '';
     }
 }

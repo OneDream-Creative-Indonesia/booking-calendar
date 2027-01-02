@@ -39,7 +39,7 @@
 @endphp
 
 @section('preload')
-    <link rel="stylesheet" href="{{ asset('css/site-home-modern.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/site-home-modern.css') }}?v=2">
     <link rel="preload" as="image" href="{{ $fanPhotos[2]['url'] ?? asset('img/Pinpin-01.png') }}" fetchpriority="high">
 @endsection
 
@@ -279,7 +279,7 @@
                             <div>
                                 <div style="font-weight:800;font-size:1.05rem">{{ $pkg->title }}</div>
                                 <div class="pr-price-amount">Rp{{ number_format((int) $pkg->price, 0, ',', '.') }}</div>
-                                <div style="font-size:.88rem;line-height:1.6;opacity:.85;white-space:pre-line">{{ \Illuminate\Support\Str::limit($pkg->description, 120) }}</div>
+                                <div style="font-size:.88rem;line-height:1.6;opacity:.9;white-space:pre-line">{{ trim((string) $pkg->description) }}</div>
                             </div>
                             <a href="{{ url('/booking') }}" class="pr-btn {{ $idx === 1 ? 'pr-btn-dark' : 'pr-btn-blue' }}" style="justify-content:center;margin-top:24px;width:100%">
                                 Booking Paket
@@ -364,8 +364,12 @@
                     io.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.12 });
+        }, { threshold: 0.01, rootMargin: '0px 0px 80px 0px' });
         els.forEach(function (el) { io.observe(el); });
+        // Jaga agar section tidak pernah macet transparan saat scroll cepat
+        setTimeout(function () {
+            els.forEach(function (el) { el.classList.add('in'); });
+        }, 900);
     })();
 </script>
 @endsection

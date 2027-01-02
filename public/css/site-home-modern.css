@@ -49,7 +49,7 @@
 
 .pr-h1 .muted,
 .pr-h2 .muted {
-    color: #9CA3AF;
+    color: #64748B;
 }
 
 .pr-h2 {
@@ -156,6 +156,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center 18%;
     display: block;
 }
 
@@ -229,24 +230,24 @@
 
 .pr-banner-slide {
     min-width: 100%;
-    min-height: 360px;
+    min-height: 380px;
     background-size: cover;
-    background-position: center;
+    background-position: center 20%;
     position: relative;
     display: flex;
     align-items: flex-end;
-    padding: 36px;
+    padding: 36px 36px 40px;
 }
 
 .pr-banner-slide::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.72) 100%);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.52) 48%, rgba(15, 23, 42, 0.88) 100%);
 }
 
 .pr-banner-slide.image-only::before {
-    background: linear-gradient(180deg, transparent 55%, rgba(15, 23, 42, 0.45) 100%);
+    background: linear-gradient(180deg, transparent 50%, rgba(15, 23, 42, 0.55) 100%);
 }
 
 .pr-banner-copy {
@@ -301,7 +302,7 @@
     color: #0F172A;
 }
 
-.pr-statement .muted { color: #9CA3AF; }
+.pr-statement .muted { color: #64748B; }
 
 .pr-inline-pill {
     display: inline-flex;
@@ -349,32 +350,35 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center 18%;
     display: block;
 }
 
 .pr-bento-tile.spotlight {
     grid-column: span 2;
     grid-row: span 2;
+    min-height: 320px;
     aspect-ratio: auto;
     background: linear-gradient(145deg, #1759CA 0%, #0E3E94 100%);
     color: #fff;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    padding: 28px;
+    padding: 64px 28px 28px;
 }
 
 .pr-bento-tile.spotlight img {
     position: absolute;
     inset: 0;
-    opacity: 0.9;
+    object-position: center 15%;
+    opacity: 0.92;
 }
 
 .pr-bento-tile.spotlight::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.05) 35%, rgba(15, 23, 42, 0.78) 100%);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.1) 28%, rgba(15, 23, 42, 0.84) 100%);
 }
 
 .pr-spotlight-info {
@@ -513,6 +517,8 @@
     overflow: hidden;
     margin: 24px 0;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.06);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
 }
 
 .pr-marquee-track {
@@ -596,18 +602,22 @@
 
 /* RESPONSIVE */
 @media (max-width: 900px) {
-    .pr-fan-stage { height: 220px; }
-    .pr-fan-card { width: 132px; height: 170px; border-radius: 18px; border-width: 3px; }
-    .pr-fan-card.c1 { transform: translateX(-122px) translateY(16px) rotate(-13deg); }
-    .pr-fan-card.c2 { transform: translateX(-62px) translateY(4px) rotate(-6deg); }
-    .pr-fan-card.c3 { transform: translateX(0) translateY(-8px) scale(1.06); }
-    .pr-fan-card.c4 { transform: translateX(62px) translateY(4px) rotate(6deg); }
-    .pr-fan-card.c5 { transform: translateX(122px) translateY(16px) rotate(13deg); }
-    .pr-sticker.s1 { left: 2%; top: -4px; font-size: 0.72rem; }
-    .pr-sticker.s2 { right: 2%; top: 0; font-size: 0.72rem; }
+    .pr-fan-stage { height: 210px; max-width: 100%; overflow: hidden; }
+    .pr-fan-card { width: 112px; height: 148px; border-radius: 16px; border-width: 3px; }
+    .pr-fan-card.c1 { transform: translateX(-96px) translateY(16px) rotate(-12deg); }
+    .pr-fan-card.c2 { transform: translateX(-50px) translateY(4px) rotate(-6deg); }
+    .pr-fan-card.c3 { transform: translateX(0) translateY(-6px) scale(1.06); }
+    .pr-fan-card.c4 { transform: translateX(50px) translateY(4px) rotate(6deg); }
+    .pr-fan-card.c5 { transform: translateX(96px) translateY(16px) rotate(12deg); }
+    .pr-sticker.s1 { left: 10px; top: 4px; font-size: 0.7rem; padding: 5px 11px; }
+    .pr-sticker.s2 { right: 10px; top: 4px; font-size: 0.7rem; padding: 5px 11px; }
     .pr-sticker.s3 { display: none; }
 
+    .pr-banner-slide { min-height: 320px; padding: 24px 20px 76px; }
+    .pr-banner-controls { right: 16px; bottom: 16px; }
+
     .pr-bento-grid { grid-template-columns: repeat(2, 1fr); }
+    .pr-bento-tile.spotlight { min-height: 280px; padding: 64px 20px 20px; }
     .pr-prod-grid { grid-template-columns: 1fr; }
     .pr-pricing-wrap { grid-template-columns: 1fr; gap: 22px; }
     .pr-price-card:nth-child(1),
