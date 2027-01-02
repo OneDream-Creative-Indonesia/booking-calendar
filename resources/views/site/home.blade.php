@@ -39,7 +39,7 @@
 @endphp
 
 @section('preload')
-    <link rel="stylesheet" href="{{ asset('css/site-home-modern.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/site-home-modern.css') }}?v=3">
     <link rel="preload" as="image" href="{{ $fanPhotos[2]['url'] ?? asset('img/Pinpin-01.png') }}" fetchpriority="high">
 @endsection
 
@@ -238,11 +238,11 @@
 
                 <a href="{{ route('site.express') }}" class="pr-prod-card orange">
                     <div>
-                        <span class="pr-kicker" style="background:rgba(255,255,255,0.22);color:#fff;border:0">{{ Site::get('express_tag') ?: 'Express' }}</span>
+                        <span class="pr-kicker" style="background:#01013D;color:#FFD600;border:0">{{ Site::get('express_tag') ?: 'Express' }}</span>
                         <h3>{{ Site::get('express_card_title') }}</h3>
                         <p>{{ Site::get('express_summary') }}</p>
                     </div>
-                    <span style="font-weight:700;font-size:.9rem;display:inline-flex;align-items:center;gap:8px;margin-top:18px">
+                    <span style="font-weight:700;font-size:.9rem;color:#01013D;display:inline-flex;align-items:center;gap:8px;margin-top:18px">
                         <span>{{ Site::get('express_more_label') ?: 'Lihat Express' }}</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </span>
@@ -281,7 +281,7 @@
                                 <div class="pr-price-amount">Rp{{ number_format((int) $pkg->price, 0, ',', '.') }}</div>
                                 <div style="font-size:.88rem;line-height:1.6;opacity:.9;white-space:pre-line">{{ trim((string) $pkg->description) }}</div>
                             </div>
-                            <a href="{{ url('/booking') }}" class="pr-btn {{ $idx === 1 ? 'pr-btn-dark' : 'pr-btn-blue' }}" style="justify-content:center;margin-top:24px;width:100%">
+                            <a href="{{ url('/booking') }}" class="pr-btn {{ $idx === 1 ? 'pr-btn-yellow' : 'pr-btn-blue' }}" style="justify-content:center;margin-top:24px;width:100%">
                                 Booking Paket
                             </a>
                         </div>

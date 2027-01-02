@@ -191,8 +191,8 @@
 }
 
 .pr-sticker.s1 { top: 8px; left: 10%; background: #1759CA; color: #fff; transform: rotate(-7deg); }
-.pr-sticker.s2 { top: 18px; right: 10%; background: #22C55E; color: #fff; transform: rotate(8deg); animation-delay: 0.8s; }
-.pr-sticker.s3 { bottom: 10px; right: 20%; background: #FFD600; color: #0F172A; transform: rotate(-5deg); animation-delay: 1.4s; }
+.pr-sticker.s2 { top: 18px; right: 10%; background: #01013D; color: #FFD600; transform: rotate(8deg); animation-delay: 0.8s; }
+.pr-sticker.s3 { bottom: 10px; right: 20%; background: #FFD600; color: #01013D; transform: rotate(-5deg); animation-delay: 1.4s; }
 
 @keyframes prFloat {
     0%, 100% { translate: 0 0; }
@@ -427,10 +427,10 @@
     box-shadow: 0 22px 48px rgba(15, 23, 42, 0.12);
 }
 
-.pr-prod-card.white { background: #fff; color: #0F172A; }
+.pr-prod-card.white { background: #fff; color: #01013D; }
 .pr-prod-card.blue { background: #1759CA; color: #fff; }
-.pr-prod-card.orange { background: #FF6B2C; color: #fff; }
-.pr-prod-card.dark { background: #0F172A; color: #fff; }
+.pr-prod-card.orange { background: #FFD600; color: #01013D; }
+.pr-prod-card.dark { background: #01013D; color: #fff; }
 
 .pr-prod-card h3 {
     font-family: 'Montserrat', sans-serif;
@@ -473,11 +473,11 @@
 
 .pr-price-card:nth-child(1) { transform: rotate(-3deg) translateY(10px); }
 .pr-price-card:nth-child(2) {
-    background: linear-gradient(155deg, #FF6B2C 0%, #E85519 100%);
+    background: linear-gradient(155deg, #1759CA 0%, #0E3E94 100%);
     color: #fff;
     transform: rotate(0deg) translateY(-10px) scale(1.03);
     z-index: 3;
-    box-shadow: 0 26px 56px rgba(255, 107, 44, 0.32);
+    box-shadow: 0 26px 56px rgba(23, 89, 202, 0.3);
 }
 .pr-price-card:nth-child(3) { transform: rotate(3deg) translateY(10px); }
 
@@ -511,7 +511,7 @@
 
 /* BRIGHT MARQUEE RIBBON */
 .pr-marquee-shell {
-    background: #E8FF5A;
+    background: #FFD600;
     border-radius: 28px;
     padding: 26px 0;
     overflow: hidden;
